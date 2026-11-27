@@ -2,6 +2,18 @@
 
 **强制要求：每次开始本仓库的新任务，必须先完整读取本文件，再调查或修改代码。每一次踩坑都必须记录在本文件中，不以是否新颖、是否已知、是否最终解决为条件。** 踩坑包括非预期的命令/构建/测试/运行失败、返工、以及需要临时绕行才能继续的情况。发现时就补记；若同一问题再次发生，在原条目下追加本次日期、现象和处理结果，不得因为已有说明而省略。只记录已核实事实，不把猜测写成根因。发现可复用的架构模式也记在本文件，但详细规范优先链接正式架构文档，避免复制第二套规范。
 
+## 功能速查：聊天消息的划线、想法与追问
+
+三者共用消息选区工具栏。选中原文后，点「划线」会立即保存，再点已划线的文字可以复制原文或删除划线。点「想法」或「追问」会先打开编辑框，填写内容后保存。
+
+| 要找的行为 | 源码入口 |
+| --- | --- |
+| 选中文字后出现哪些按钮，什么时候可以点 | [选区工具栏](../src/renderer/components/TextSelectionToolbar.tsx)通过 `runAnnotationAction` 分派选中的操作，对应 `underline`、`thought`、`followup`。 |
+| 划线位置不对、重新打开后找不到原文、点线没反应 | [原文锚点](../src/renderer/components/chat/messages/annotations/annotationAnchor.ts)负责把选区记成消息位置，并在重绘后还原范围。[消息批注控制器](../src/renderer/components/chat/messages/annotations/MessageAnnotationsContext.tsx)用这些范围绘制高亮、判断点击命中了哪条批注。线型与颜色见[聊天样式](../src/renderer/assets/styles/index.css)中的 `::highlight(chat-annotation-underline)`。 |
+| 划线弹窗的复制和删除，想法或追问的输入框、拖动和分割条 | 三种弹窗共用[消息批注编辑器](../src/renderer/components/chat/messages/annotations/MessageAnnotationEditor.tsx)。弹窗尺寸与交互从这里查，原文区和输入区的布局见[聊天样式](../src/renderer/assets/styles/index.css)中的 `.chat-annotation-editor-body`。 |
+| 右侧笔记列表、定位原消息、导入追问 | 从[话题右侧面板](../src/renderer/pages/home/components/TopicRightPane.tsx)查列表和操作入口。[追问导入](../src/renderer/components/chat/messages/annotations/annotationFollowups.ts)构造包含完整原文和问题的 `promptText`。草稿及已发消息的短预览在[引用组件](../src/renderer/components/composer/tokenView/ComposerToken.tsx)的 `QuoteComposerToken` 中处理。 |
+| 划线、想法或追问保存后丢失 | 从[批注 DataApi 处理器](../src/main/data/api/handlers/annotations.ts)跟到[批注数据服务](../src/main/data/services/AnnotationService.ts)，再查 [SQLite 表定义](../src/main/data/db/schemas/annotation.ts)。 |
+
 ## 已知问题与处理办法
 
 ### 2026-11-23：当前 PowerShell 环境找不到 `gpg` 和 `gh`
@@ -39,6 +51,27 @@
 - 桌面开发版快捷方式应直接指向新便携 EXE，图标使用 `D:\FireFox\cherry-studio.ico`。开发版与原版快捷方式必须保持区分；不要改动 `Cherry Studio.lnk` 的原版目标。
 - 新旧开发包共用同一数据区。更新快捷方式后，先退出旧开发包，再启动新包，避免旧单实例接管启动请求或两个进程并行访问同一数据库。
 
+- **2026-11-27 启动复验**：打包后验证 ASAR 内容与 D 盘数据映射，再更新开发版快捷方式。用快捷方式启动时，便携启动器先解包，本轮约 41 秒启动 Electron 子进程。以主窗口句柄、响应状态和 renderer 的 `--user-data-dir` 核对启动结果。仅看到启动器进程时继续观察解包进度。
+- 本日晚间从 Agent 终端启动便携包时，启动器解压后以 0 退出且没有窗口。直接给包内 Electron 传 `--enable-logging=stderr` 得到 `bad option` 和退出码 9。用 `node -p "process.env.ELECTRON_RUN_AS_NODE"` 查到子进程继承了 `1`。仅在启动命令的 PowerShell 进程执行 `[Environment]::SetEnvironmentVariable('ELECTRON_RUN_AS_NODE',$null,'Process')`，再打开开发版快捷方式，主窗口响应正常，两个 renderer 指向已有数据目录。
+- 使用 `Start-Process -RedirectStandardError` 捕获输出时，本环境中的 `NO_PROXY` 和 `no_proxy` 触发重复键异常。检查窗口可直接启动而不重定向，捕获诊断输出可用 `cmd.exe` 重定向。便携压缩期间中间 7z 文件曾显示 0 字节，7za 进程仍在工作；等待构建进程结束后得到 258,906,870 字节 EXE。
+
+### 2026-11-27 PowerShell 中的 rg 路径和 Node 版本
+
+- PowerShell 将带星号的路径参数直接传给 `rg` 时，Windows 返回路径语法错误。改为传入现存目录并用 `-g` 限定文件名，再按实际文件路径打开。
+- 本轮终端仍优先解析到 Node.js 22.17.0。测试与打包命令只在各自进程的 PATH 开头加入 `D:\NodeJS24.12\node-v24.12.0-win-x64`，经 `node -v` 核对后使用 24.12.0，无须修改系统或用户 PATH。
+
+- 仓库的 `.oxfmtrc.json` 忽略 Markdown。显式传入本备忘录也会得到没有匹配文件的提示。用 `git diff --check` 核对这份备忘录的变更，Oxfmt 只检查本轮改动的 TSX 文件。
+
+### 2026-11-27 Windows 下验证 ASAR 内的文件
+
+- `@electron/asar` 3.4.1 的 `extractFile` 在 Windows 上收到正斜杠形式的包内路径会报文件不存在，即使列表里有该文件。用于匹配时可以统一斜杠。传入 `extractFile` 前用 `path.normalize` 转回本机路径。用此法验证了划线弹窗和追问预览的代码都已进入新包。
+
+### 2026-11-27 文档链接检查发现两个既有失效链接
+
+- `pnpm docs:check` 在链接检查阶段报错。`docs/dev/README.md` 和 `docs/dev/contrib/test-plan.md` 都引用仓库根目录的 `CONTRIBUTING.md`，而当前 HEAD 中没有该文件。按 HEAD 核对过两处引用。本次界面修复未触及这两个文档。
+- 2026-11-27 晚间交付复验再次在相同的两处链接退出，检查了 901 份 Markdown。本轮工作笔记没有新增失效链接。
+- 2026-11-27 增加会话入口和功能速查时再验，仍只有上述两处失效链接。
+
 ## 常用架构入口
 
 这里记录导航和易混淆边界；详细规则以链接的正式文档为准。
@@ -55,3 +88,24 @@
 ## 后续记录
 
 任何一次踩坑都要留下记录：首次发生时建立条目；重复发生时在原条目下新增日期记录，写明本次现象、处理结果以及是否与既有根因一致。每条记录尽量包含可复现现象、经验证根因、有效处理方式和涉及的数据或进程风险。架构经验保留简短索引，并链接到正式文档。
+
+### 2026-11-23：PowerShell 管道调用补丁工具的编码入口限制
+
+- **现象**：在 PowerShell 中使用 here-string 管道调用 `apply_patch` 修改源码时，工具提示需要 UTF-8 PATCH 参数，即使先写入临时文件再通过管道读取仍未接受该输入。
+- **已确认处理**：改用 PowerShell 读取目标文件后进行精确字符串替换，并通过无 BOM 的 UTF-8 编码写回文件。修改后的 `git diff --check` 通过。
+
+### 2026-11-23：源码修改未同步到桌面开发版快捷方式
+
+- **现象**：本轮修改了想法框和追问框的源码后，从桌面启动开发版仍看不到变化。检查发现 `Cherry Studio Dev.lnk` 仍指向 `package-build-title-blank-20261123\cherry-studio-portable.exe`，该文件最后生成于 2026 年 11 月 23 日 10:55。
+- **已确认根因**：桌面快捷方式执行的是已经打包的 EXE，源码工作区的修改不会自动进入旧便携包。当前没有正在运行的 Cherry 开发进程，因此本次不是旧进程接管启动。
+- **已验证处理**：使用 D 盘的 electron-builder 缓存和同一份便携数据区重新生成 `package-build-annotation-editor-20261123\cherry-studio-portable.exe`，注册该 EXE 到 `D:\cherry-fork\.context\cherry-electron-dev\package\data`，并将开发版快捷方式直接更新到新 EXE。原版 `Cherry Studio.lnk` 未修改。
+### 2026-11-27 笔记分割条和顶栏入口测试
+
+- 本轮 `rg` 再次因直接传入 `electron.vite.config.*` 报 Windows 路径语法错误。改用具体文件路径或通过 `-g` 循环匹配。当前终端仍是 Node 22，测试和构建均在命令进程内切到 Node 24.12.0。
+- 2026-11-27 晚间复验：当前 PowerShell 默认找到 Node 22，直接运行 `pnpm` 会命中被执行策略禁止的 `pnpm.ps1`。在本次命令进程设置 `$env:Path="D:/NodeJS24.12/node-v24.12.0-win-x64;$env:Path"`，用 `cmd.exe /d /c "node -v & pnpm.cmd -v"` 核对版本（24.12.0 / 12.6.0），无需更改系统执行策略。当前 shell 找不到 `rg`，可用项目工具的内容搜索。
+- 上次交付日志为 UTF-16LE，仅含 Node 版本；UTF-8 读取器会将其识别为二进制。判断打包结果需核对命令退出码和目标目录内的便携 EXE，仅有 `win-unpacked` 或日志文件不足以确认成功。
+- 通过 JavaScript 模板字符串生成 Windows 命令时，日志路径里的 `\v` 会变成垂直制表符。这次 `cmd` 将日志写成仓库根目录下的 `.contextcherry-electron-dev`。后续重定向使用正斜杠或 `String.raw` 保留反斜杠，收尾时按实际路径归档。
+- PowerShell 在 `.Replace(...)` 参数内未加括号的 `-replace` 被解释成第三个参数，方法抛出 `StringComparison` 转换错误，文件未写入。先将 here-string 放入变量，再显式规范行尾并传入替换方法。
+- 隐藏快捷入口后，首次顶栏测试错误调用了 `RightPanelActions.open`，并把有自定义页头的笔记区当作通用页头来断言。分支测试使用 `tryOpen('branch')` 直接进入面板，笔记测试检查其实际内容。
+- 本次布局复验前，历史 `instance.json` 中的 PID 和 CDP 监听均已失效，且记录指向旧提交和共享数据。用临时 Chromium 加载当前 React 组件验证鼠标、键盘和长文本；记录中的端口和 PID 每次都需重新核对。
+- 本轮 4 个 renderer 文件共 106 个测试通过，同时输出 Vite 配置、路由扫描测试文件、循环依赖以及 React DOM 属性等警告；结果以测试断言、汇总和退出码为准。前次打包的可选平台依赖提示也出现在成功构建日志中；本轮核对到本地 app-builder-lib 的 490 个包文件和两处补丁均齐全。
