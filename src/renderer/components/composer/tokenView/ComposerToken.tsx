@@ -1096,17 +1096,23 @@ export function ReferenceComposerToken(props: ComposerTokenProps) {
 
 export function QuoteComposerToken(props: ComposerTokenProps) {
   const quoteTooltipContent = getQuoteTooltipContent(props.token.description, props.token.promptText)
-  const tokenElement = renderActiveComposerTokenElement({ ...props, icon: tokenIconByKind.quote })
+  const isFollowup = props.token.icon === 'messages'
+  const excerpt = isFollowup ? props.token.label.replace(/\s+/g, ' ').trim() : ''
+  const characters = Array.from(excerpt)
+  const excerptPreview = characters.length > 32 ? `${characters.slice(0, 32).join('')}…` : excerpt
+  const tokenElement = renderActiveComposerTokenElement({
+    ...props,
+    icon: tokenIconByKind.quote,
+    children:
+      props.children ?? (isFollowup ? <span className={composerChipLabelClassName}>{excerptPreview}</span> : undefined)
+  })
 
   if (!quoteTooltipContent) return tokenElement
 
   return (
     <NormalTooltip
       content={
-        <div
-          className={
-            props.token.icon === 'messages' ? QUOTE_TOOLTIP_FULL_BODY_CLASS_NAME : QUOTE_TOOLTIP_BODY_CLASS_NAME
-          }>
+        <div className={isFollowup ? QUOTE_TOOLTIP_FULL_BODY_CLASS_NAME : QUOTE_TOOLTIP_BODY_CLASS_NAME}>
           {quoteTooltipContent}
         </div>
       }

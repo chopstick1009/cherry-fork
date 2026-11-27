@@ -415,6 +415,28 @@ describe('MainTextBlock', () => {
       expect(markdown.querySelector('[data-composer-token-kind="quote"]')).toBeInTheDocument()
     })
 
+    it.each([false, true])('renders a compact sent follow-up in markdown mode %s', (renderAsMarkdown) => {
+      mockRenderConfig.renderInputMessageAsMarkdown = renderAsMarkdown
+      const excerpt = '01234567890123456789012345678901\nThe rest of the excerpt'
+      const promptText = `<blockquote>\n\n${excerpt}\n\nA follow-up question\n</blockquote>`
+      renderMainTextBlock({
+        content: `${promptText}\n\nReply`,
+        role: 'user',
+        composer: {
+          version: 1,
+          tokens: [
+            { id: 'followup:1', kind: 'quote', icon: 'messages', label: excerpt, index: 0, textOffset: 0, promptText }
+          ]
+        }
+      })
+
+      const message = renderAsMarkdown ? getRenderedMarkdown() : getRenderedPlainText()
+      expect(message).toHaveTextContent('01234567890123456789012345678901…')
+      expect(message).toHaveTextContent('Reply')
+      expect(message).not.toHaveTextContent('The rest of the excerpt')
+      expect(screen.getByTestId('composer-message-token-tooltip-content')).toHaveTextContent('A follow-up question')
+    })
+
     it.each([false, true])(
       'opens sent link tokens through the conversation when markdown mode is %s',
       async (markdown) => {

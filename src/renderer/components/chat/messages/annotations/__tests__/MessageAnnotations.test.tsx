@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TextSelectionToolbar } from '../../../../TextSelectionToolbar'
+import MessageAnnotationEditor from '../MessageAnnotationEditor'
 import { MessageAnnotationsProvider } from '../MessageAnnotationsContext'
 
 const mocks = vi.hoisted(() => ({
@@ -92,6 +93,44 @@ describe('message annotations', () => {
     expect(mocks.update).not.toHaveBeenCalled()
   })
 
+  it('opens a compact underline dialog with copy before delete and copies the entire excerpt', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+    const onDelete = vi.fn()
+    const excerpt = 'First line of the excerpt.\nSecond line of the excerpt.'
+    render(
+      <MessageAnnotationEditor
+        kind="underline"
+        content=""
+        excerpt={excerpt}
+        isSaving={false}
+        canDelete
+        position={{ x: 500, y: 300 }}
+        onChange={vi.fn()}
+        onClose={vi.fn()}
+        onDelete={onDelete}
+        onPositionChange={vi.fn()}
+        onSave={vi.fn()}
+      />
+    )
+
+    const dialog = screen.getByRole('dialog', { name: 'webview.annotation.underline' })
+    expect(dialog).toHaveStyle({ width: '400px', height: '180px' })
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    const copy = screen.getByRole('button', { name: 'common.copy' })
+    const remove = screen.getByRole('button', { name: 'webview.annotation.delete' })
+    const footer = dialog.querySelector('footer')
+    expect(footer).toHaveClass('justify-end')
+    expect(Array.from(footer!.children)).toEqual([copy, remove])
+
+    await user.click(copy)
+    expect(writeText).toHaveBeenCalledWith(excerpt)
+    expect(onDelete).not.toHaveBeenCalled()
+    await user.click(remove)
+    expect(onDelete).toHaveBeenCalledOnce()
+    writeText.mockRestore()
+  })
+
   it('keeps follow-up text in the annotation editor and never routes it to chat', async () => {
     renderAnnotations(
       <article data-message-id={messageId} data-message-role="assistant">
@@ -108,9 +147,7 @@ describe('message annotations', () => {
     expect(input).toHaveAttribute('placeholder', 'webview.annotation.followup_placeholder')
     const editor = screen.getByRole('dialog', { name: 'webview.annotation.followup' })
     expect(editor).toHaveStyle({ left: `${window.innerWidth / 2}px`, top: `${window.innerHeight / 2}px` })
-    expect(editor).toHaveStyle({ width: '560px', height: '560px' })
-    expect(editor.querySelector('.chat-annotation-editor-quote')).toHaveStyle({ flex: '0.5 1 0%' })
-    expect(editor.querySelector('.chat-annotation-editor-input')).toHaveStyle({ flex: '0.5 1 0%' })
+    expect(editor).toHaveStyle({ width: '560px', height: `${(560 * 11) / 12}px` })
     expect(screen.queryByRole('button', { name: 'chat.message.quote' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'notes.save' })).not.toBeInTheDocument()
     const dragHandle = editor.querySelector('[data-annotation-editor-drag-handle]')!

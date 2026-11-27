@@ -1073,14 +1073,15 @@ describe('ComposerToken', () => {
   })
 
   it('renders follow-up quote tokens with the message-square icon and complete source preview', () => {
-    const description = 'Turn 3, message 7, range [2, 7)\nSource excerpt\nUser follow-up'
+    const excerpt = '01234567890123456789012345678901\nSource excerpt'
+    const description = `Turn 3, message 7, range [2, 7)\n${excerpt}\nUser follow-up`
     const { container } = render(
       <ComposerToken
         token={{
           id: 'followup:1',
           kind: 'quote',
           icon: 'messages',
-          label: 'Source excerpt',
+          label: excerpt,
           description,
           promptText: '<blockquote>serialized follow-up</blockquote>'
         }}
@@ -1089,6 +1090,7 @@ describe('ComposerToken', () => {
     )
 
     expect(container.querySelector('svg.lucide-messages-square')).toBeInTheDocument()
+    expect(screen.getByText('01234567890123456789012345678901…')).toBeInTheDocument()
     const tooltip = screen.getByTestId('composer-token-tooltip-content')
     expect(tooltip).toHaveTextContent('Turn 3, message 7, range [2, 7)')
     expect(tooltip).toHaveTextContent('Source excerpt')

@@ -1,5 +1,5 @@
 import dayjs from 'dayjs'
-import { Activity, GitBranch, Globe, MessagesSquare, Notebook, Send } from 'lucide-react'
+import { Activity, Globe, MessagesSquare, Notebook, Send } from 'lucide-react'
 import type { PropsWithChildren } from 'react'
 import {
   createContext,
@@ -500,7 +500,6 @@ function TopicRightPaneShortcuts({ browserEnabled = true }: { browserEnabled?: b
       {browserEnabled && browserControlEnabled && (
         <RightPanelShortcut tab="browser" label={t('settings.browser.title')} icon={<Globe className="size-3.5" />} />
       )}
-      <RightPanelShortcut tab="branch" label={t('chat.message.flow.title')} icon={<GitBranch className="size-3.5" />} />
       <RightPanelShortcut
         tab="annotations"
         label={t('webview.annotation.title')}

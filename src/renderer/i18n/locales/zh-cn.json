@@ -6600,7 +6600,7 @@
   "webview.annotation.thought_placeholder": "写下你的回响",
   "webview.annotation.title": "笔记",
   "webview.annotation.empty": "还没有批注",
-  "webview.annotation.import_followups": "导入最新回复的 {{count}} 条追问",
+  "webview.annotation.import_followups": "导入此次回复的 {{count}} 条追问",
   "webview.annotation.placeholder": "描述需要修改的内容或你注意到的问题…",
   "webview.annotation.save": "保存",
   "webview.annotation.thought": "想法",

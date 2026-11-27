@@ -1,8 +1,9 @@
-import { Lightbulb, MessagesSquare, Trash2, X } from 'lucide-react'
+import { Copy, Lightbulb, MessagesSquare, Trash2, X } from 'lucide-react'
 import { type PointerEvent as ReactPointerEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, Textarea } from '@cherrystudio/ui'
+import { toast } from '@renderer/services/toast'
 import type { AnnotationKind } from '@shared/data/types/annotation'
 
 interface MessageAnnotationEditorProps {
@@ -18,6 +19,11 @@ interface MessageAnnotationEditorProps {
   onPositionChange: (position: { x: number; y: number }) => void
   onSave: () => void
 }
+
+const UNDERLINE_EDITOR_SIZE = { width: 400, height: 180 }
+const DEFAULT_EDITOR_WIDTH = 560
+const DEFAULT_EDITOR_HEIGHT = (DEFAULT_EDITOR_WIDTH * 11) / 12
+const MIN_EXCERPT_SHARE = 0.22
 
 function getEditorBounds() {
   const shell = document.querySelector<HTMLElement>('[data-chat-app-shell-root]')
@@ -56,11 +62,16 @@ const MessageAnnotationEditor = ({
   onSave
 }: MessageAnnotationEditorProps) => {
   const { t } = useTranslation()
-  const [size, setSize] = useState({ width: 560, height: 560 })
+  const requiresContent = kind !== 'underline'
+  const minimumHeight = requiresContent ? 300 : 160
+  const [size, setSize] = useState(
+    requiresContent ? { width: DEFAULT_EDITOR_WIDTH, height: DEFAULT_EDITOR_HEIGHT } : UNDERLINE_EDITOR_SIZE
+  )
   const bounds = getEditorBounds()
   const width = Math.min(size.width, Math.max(280, bounds.right - bounds.left - 24))
   const height = Math.min(size.height, Math.max(240, bounds.bottom - bounds.top - 24))
-  const [excerptShare, setExcerptShare] = useState(0.5)
+  const [excerptShare, setExcerptShare] = useState(MIN_EXCERPT_SHARE)
+  const quoteRef = useRef<HTMLQuoteElement>(null)
   const splitRef = useRef<{ y: number; share: number; height: number } | null>(null)
   const dragRef = useRef<{
     pointerId: number
@@ -71,7 +82,6 @@ const MessageAnnotationEditor = ({
     width: number
     height: number
   } | null>(null)
-  const requiresContent = kind !== 'underline'
   const titleKey = {
     thought: 'webview.annotation.thought',
     followup: 'webview.annotation.followup',
@@ -80,6 +90,15 @@ const MessageAnnotationEditor = ({
   const promptKey = kind === 'thought' ? 'webview.annotation.thought' : 'webview.annotation.followup_prompt'
   const placeholderKey =
     kind === 'thought' ? 'webview.annotation.thought_placeholder' : 'webview.annotation.followup_placeholder'
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(excerpt)
+      toast.success(t('common.copied'))
+    } catch {
+      toast.error(t('common.copy_failed'))
+    }
+  }
 
   const handleDragStart = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== undefined && event.button !== 0) return
@@ -175,7 +194,7 @@ const MessageAnnotationEditor = ({
         : origin.width
       const nextHeight = vertical
         ? Math.max(
-            Math.min(300, maxHeight),
+            Math.min(minimumHeight, maxHeight),
             Math.min(
               Math.min(maxHeight, edge.includes('n') ? bottom - bounds.top - 12 : bounds.bottom - 12 - top),
               origin.height + (edge.includes('n') ? -1 : 1) * (moveEvent.clientY - origin.y)
@@ -205,19 +224,27 @@ const MessageAnnotationEditor = ({
     event.stopPropagation()
   }
 
+  const getSplitLayout = (splitter: HTMLDivElement) => {
+    const height = splitter.parentElement?.clientHeight ?? 0
+    const quote = quoteRef.current
+    return height && quote ? { share: quote.getBoundingClientRect().height / height, height } : null
+  }
+
+  const resizeExcerpt = (share: number) => setExcerptShare(Math.max(MIN_EXCERPT_SHARE, Math.min(1, share)))
+
   const handleSplitStart = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!Number.isFinite(event.clientY)) return
-    const surface = event.currentTarget.closest<HTMLElement>('[data-message-annotation-editor]')
-    if (!surface) return
-    splitRef.current = { y: event.clientY, share: excerptShare, height: surface.getBoundingClientRect().height }
+    if (event.button !== 0 || !Number.isFinite(event.clientY)) return
+    const layout = getSplitLayout(event.currentTarget)
+    if (!layout) return
+    splitRef.current = { y: event.clientY, ...layout }
     event.currentTarget.setPointerCapture(event.pointerId)
     event.preventDefault()
   }
 
   const handleSplitMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const split = splitRef.current
-    if (!split || !Number.isFinite(event.clientY) || split.height <= 0) return
-    setExcerptShare(Math.max(0.22, Math.min(0.72, split.share + (event.clientY - split.y) / split.height)))
+    if (!split || !Number.isFinite(event.clientY)) return
+    resizeExcerpt(split.share + (event.clientY - split.y) / split.height)
   }
 
   return (
@@ -246,7 +273,7 @@ const MessageAnnotationEditor = ({
         width,
         height,
         minWidth: Math.min(360, width),
-        minHeight: Math.min(300, height),
+        minHeight: Math.min(minimumHeight, height),
         maxWidth: width,
         maxHeight: height
       }}>
@@ -274,53 +301,69 @@ const MessageAnnotationEditor = ({
           <X aria-hidden="true" />
         </Button>
       </header>
-      <blockquote className="chat-annotation-editor-quote" style={{ flex: `${excerptShare} 1 0%` }}>
-        {excerpt}
-      </blockquote>
-      {requiresContent && (
-        <div
-          aria-label={t('common.resize_panel')}
-          aria-orientation="horizontal"
-          className="chat-annotation-editor-splitter"
-          data-annotation-ignore=""
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowUp') setExcerptShare((share) => Math.max(0.22, share - 0.04))
-            if (event.key === 'ArrowDown') setExcerptShare((share) => Math.min(0.72, share + 0.04))
-          }}
-          onPointerCancel={() => (splitRef.current = null)}
-          onPointerDown={handleSplitStart}
-          onPointerMove={handleSplitMove}
-          onPointerUp={() => (splitRef.current = null)}
-          role="separator"
-          tabIndex={0}
-        />
-      )}
-      {requiresContent && (
-        <div className="chat-annotation-editor-input" style={{ flex: `${1 - excerptShare} 1 0%` }}>
-          <label className="text-xs text-muted-foreground" htmlFor="message-annotation-content">
-            {t(promptKey)}
-          </label>
-          <Textarea.Input
-            id="message-annotation-content"
-            aria-label={t(promptKey)}
-            autoFocus
-            className="chat-annotation-editor-textarea"
-            disabled={isSaving}
-            maxLength={100_000}
-            onValueChange={onChange}
-            placeholder={t(placeholderKey)}
-            value={content}
+      <div className="chat-annotation-editor-body">
+        <blockquote
+          className="chat-annotation-editor-quote"
+          ref={quoteRef}
+          style={requiresContent ? { flexBasis: `${excerptShare * 100}%` } : { flex: '1 1 0%', minHeight: 0 }}>
+          {excerpt}
+        </blockquote>
+        {requiresContent && (
+          <div
+            aria-label={t('common.resize_panel')}
+            aria-orientation="horizontal"
+            className="chat-annotation-editor-splitter"
+            data-annotation-ignore=""
+            onKeyDown={(event) => {
+              if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+              const layout = getSplitLayout(event.currentTarget)
+              if (!layout) return
+              event.preventDefault()
+              resizeExcerpt(layout.share + (event.key === 'ArrowUp' ? -0.04 : 0.04))
+            }}
+            onPointerCancel={() => (splitRef.current = null)}
+            onPointerDown={handleSplitStart}
+            onPointerMove={handleSplitMove}
+            onPointerUp={() => (splitRef.current = null)}
+            role="separator"
+            tabIndex={0}
           />
-        </div>
-      )}
-      <footer className="flex shrink-0 items-center justify-between gap-3 pt-1">
-        {canDelete ? (
-          <Button variant="ghost" disabled={isSaving} onClick={onDelete}>
+        )}
+        {requiresContent && (
+          <div className="chat-annotation-editor-input">
+            <label className="text-xs text-muted-foreground" htmlFor="message-annotation-content">
+              {t(promptKey)}
+            </label>
+            <Textarea.Input
+              id="message-annotation-content"
+              aria-label={t(promptKey)}
+              autoFocus
+              className="chat-annotation-editor-textarea"
+              disabled={isSaving}
+              maxLength={100_000}
+              onValueChange={onChange}
+              placeholder={t(placeholderKey)}
+              value={content}
+            />
+          </div>
+        )}
+      </div>
+      <footer className="flex shrink-0 items-center justify-end gap-3 pt-1">
+        {!requiresContent && (
+          <Button variant="ghost" onClick={() => void handleCopy()}>
+            <Copy aria-hidden="true" />
+            {t('common.copy')}
+          </Button>
+        )}
+        {canDelete && (
+          <Button
+            variant="ghost"
+            className={requiresContent ? 'mr-auto' : undefined}
+            disabled={isSaving}
+            onClick={onDelete}>
             <Trash2 aria-hidden="true" />
             {t('webview.annotation.delete')}
           </Button>
-        ) : (
-          <span />
         )}
         {requiresContent && (
           <Button disabled={isSaving || !content.trim()} onClick={onSave}>

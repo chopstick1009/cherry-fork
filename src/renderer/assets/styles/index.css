@@ -354,10 +354,19 @@
     user-select: none;
   }
 
+  .chat-annotation-editor-body {
+    --annotation-split-gap: 12px;
+    --annotation-split-space: max(0px, 100% - 2 * var(--annotation-split-gap));
+    display: flex;
+    min-height: 0;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: var(--annotation-split-gap);
+  }
+
   .chat-annotation-editor-quote {
-    max-height: 45%;
-    min-height: 72px;
-    flex: 0 1 40%;
+    min-height: min(72px, 22%);
+    flex: 0 1 auto;
     overflow: auto;
     margin: 0;
     border-left: 2px solid var(--border-subtle);
@@ -371,8 +380,8 @@
 
   .chat-annotation-editor-input {
     display: flex;
-    min-height: 100px;
-    flex: 1 1 0;
+    min-height: min(100px, var(--annotation-split-space) * 0.6);
+    flex: 1 0 0;
     flex-direction: column;
     gap: 6px;
   }
@@ -407,8 +416,8 @@
 
   .chat-annotation-editor-textarea {
     min-height: 0;
-    height: 100%;
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    field-sizing: fixed;
     resize: none;
     line-height: 1.7;
   }

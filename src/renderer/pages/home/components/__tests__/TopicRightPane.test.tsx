@@ -4,11 +4,16 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode, PropsWithChildren } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ResourcePaneCountButton } from '@renderer/components/chat/panes/Shell'
+import { ResourcePaneCountButton, useRightPanelActions } from '@renderer/components/chat/panes/Shell'
 import type * as CommandHooks from '@renderer/hooks/command'
 import type { EventPayload } from '@shared/ipc/types'
 
 import { TopicRightPane } from '../TopicRightPane'
+
+function OpenBranchPane() {
+  const { tryOpen } = useRightPanelActions()
+  return <button onClick={() => tryOpen('branch')}>Open branch pane programmatically</button>
+}
 
 const defaultPreferenceImplementation = mockUsePreference.getMockImplementation()!
 let browserOpenListener: (payload: EventPayload<'browser.pane.open_requested'>) => void
@@ -252,7 +257,7 @@ describe('TopicRightPane', () => {
       </TopicRightPane.Scope>
     )
 
-    fireEvent.click(document.querySelector('[data-shell-tab-shortcut="branch"]') as HTMLElement)
+    fireEvent.click(screen.getByRole('button', { name: 'webview.annotation.title' }))
 
     expect(document.querySelector('[data-shell-tab-shortcut="trace"]')).toBeInTheDocument()
     expect(screen.queryByTestId('trace-pane')).toBeNull()
@@ -269,12 +274,13 @@ describe('TopicRightPane', () => {
     render(
       <TopicRightPane.Scope topicId="topic-1" topicName="Topic">
         <TopicRightPane.Shortcuts />
+        <OpenBranchPane />
         <TopicRightPane.Viewport onLocateMessage={onLocateMessage} />
       </TopicRightPane.Scope>
     )
 
-    fireEvent.click(document.querySelector('[data-shell-tab-shortcut="branch"]') as HTMLElement)
-    fireEvent.click(screen.getByRole('button', { name: 'locate current branch message' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open branch pane programmatically' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'locate current branch message' }))
 
     expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'true')
 
@@ -283,7 +289,7 @@ describe('TopicRightPane', () => {
     })
   })
 
-  it('collapses the active pane from the same tab shortcut while preserving the view label', () => {
+  it('hides the branch shortcut and toggles the notes pane from its shortcut', () => {
     render(
       <TopicRightPane.Scope topicId="topic-a" traceId="trace-a">
         <TopicRightPane.Shortcuts />
@@ -291,15 +297,15 @@ describe('TopicRightPane', () => {
       </TopicRightPane.Scope>
     )
 
-    fireEvent.click(document.querySelector('[data-shell-tab-shortcut="branch"]') as HTMLElement)
+    fireEvent.click(screen.getByRole('button', { name: 'webview.annotation.title' }))
 
     expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'true')
 
-    const openStateShortcut = document.querySelector('[data-shell-tab-shortcut="branch"]')
+    const openStateShortcut = screen.getByRole('button', { name: 'webview.annotation.title' })
 
-    expect(openStateShortcut).toHaveAttribute('aria-label', 'chat.message.flow.title')
+    expect(screen.queryByRole('button', { name: 'chat.message.flow.title' })).not.toBeInTheDocument()
 
-    fireEvent.click(openStateShortcut as HTMLElement)
+    fireEvent.click(openStateShortcut)
 
     expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'false')
   })
@@ -312,13 +318,13 @@ describe('TopicRightPane', () => {
       </TopicRightPane.Scope>
     )
 
-    fireEvent.click(document.querySelector('[data-shell-tab-shortcut="branch"]') as HTMLElement)
+    fireEvent.click(screen.getByRole('button', { name: 'webview.annotation.title' }))
     fireEvent.click(document.querySelector('[data-shell-tab-shortcut="trace"]') as HTMLElement)
 
     expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'true')
     expect(screen.getByTestId('shell-tab-title')).toHaveTextContent('trace.label')
     expect(screen.getByTestId('trace-pane')).toHaveAttribute('data-topic-id', 'topic-a')
-    expect(document.querySelector('[data-shell-tab-shortcut="branch"]')).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'webview.annotation.title' })).toHaveAttribute('aria-pressed', 'false')
     expect(document.querySelector('[data-shell-tab-shortcut="trace"]')).toHaveAttribute('aria-pressed', 'true')
   })
 
@@ -326,11 +332,12 @@ describe('TopicRightPane', () => {
     const pane = (topicName: string) => (
       <TopicRightPane.Scope topicId="topic-a" topicName={topicName} traceId="trace-a">
         <TopicRightPane.Shortcuts />
+        <OpenBranchPane />
         <TopicRightPane.Viewport />
       </TopicRightPane.Scope>
     )
     const view = render(pane('Initial title'))
-    fireEvent.click(document.querySelector('[data-shell-tab-shortcut="branch"]') as HTMLElement)
+    fireEvent.click(screen.getByRole('button', { name: 'Open branch pane programmatically' }))
     const branchPane = await screen.findByTestId('branch-pane')
     const firstFocusKey = branchPane.getAttribute('data-focus-key')
     expect(firstFocusKey).toBeTruthy()
@@ -342,7 +349,7 @@ describe('TopicRightPane', () => {
 
     fireEvent.click(document.querySelector('[data-shell-tab-shortcut="trace"]') as HTMLElement)
     expect(branchPane).not.toBeVisible()
-    fireEvent.click(document.querySelector('[data-shell-tab-shortcut="branch"]') as HTMLElement)
+    fireEvent.click(screen.getByRole('button', { name: 'Open branch pane programmatically' }))
     await waitFor(() => {
       expect(branchPane.getAttribute('data-focus-key')).not.toBe(firstFocusKey)
     })
@@ -461,11 +468,10 @@ describe('TopicRightPane', () => {
         <TopicRightPane.Viewport />
       </TopicRightPane.Scope>
     )
-    await user.click(screen.getByRole('button', { name: 'chat.message.flow.title' }))
+    await user.click(screen.getByRole('button', { name: 'webview.annotation.title' }))
     act(() => browserOpenListener({ sessionId: 'topic-a', scope: 'topic' }))
     expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'true')
-    expect(screen.getByTestId('shell-tab-title')).toHaveTextContent('chat.message.flow.title')
-    expect(await screen.findByTestId('branch-pane')).toBeVisible()
+    expect(screen.getByText(/webview.annotation.current_session/)).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'settings.browser.title' }))
     expect(screen.getByText('Session browser')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'common.maximize' }))
