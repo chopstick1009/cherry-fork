@@ -16,6 +16,17 @@
 
 ## 已知问题与处理办法
 
+### 2026-11-30：fork 继承上游 GitHub Actions 定时任务
+
+- **现象**：fork `chopstick1009/cherry-fork` 的每日 CI 和 E2E 定时运行。CI 在 `Check formatting` 失败，E2E 构建成功后在 Windows/macOS 的桌面回归和 smoke 阶段失败。
+- **已确认原因**：定时任务属于上游 `CherryHQ/cherry-studio` 的持续检查。fork 没有上游的持续回归环境和凭据，定时 E2E 不适合作为个人 fork 的自动任务。CI 还发现全仓 Oxfmt 报告三个文件，另有一个未被任何源码引用的生成版 `electron.vite.config.1795303098697.mjs`。
+- **已验证处理**：删除 `.github/workflows/ci.yml` 和 `.github/workflows/e2e-regression-test.yml` 的 `schedule` 触发，保留 push、pull request 和手动触发。删除未引用生成版配置文件后，只对 `package.json` 和 `src/main/services/TrayService.ts` 应用 Oxfmt，整库格式检查通过。
+
+### 2026-11-30：GitHub SSH 推送连接被端口 22 重置
+
+- **现象**：本地签名提交已完成，使用 GitHub SSH 端口 22 推送时收到 `Connection reset by 20.6.7.17 port 22`，远端没有更新。
+- **处理方向**：重试前先确认本地提交和远端分支状态，改用 GitHub SSH over 443 的 `ssh.github.com:443` 入口，并在推送后用 `ls-remote` 核对远端 SHA。
+
 ### 2026-11-23：当前 PowerShell 环境找不到 `gpg` 和 `gh`
 
 - **现象**：提交/推送前检查工具时，PowerShell 提示 `gpg` 和 GitHub CLI `gh` 不是可识别的命令。

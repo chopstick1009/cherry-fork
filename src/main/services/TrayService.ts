@@ -13,10 +13,10 @@ import { t } from '@main/i18n'
 import { getApplicationId } from '@main/utils/appEdition'
 import { isRunningWindowsExecutableSigned } from '@main/utils/windowsExecutableSignature'
 
+import windowsIcon from '../../../build/cherry-studio.ico?asset'
 import icon from '../../../build/tray_icon.png?asset'
 import iconDark from '../../../build/tray_icon_dark.png?asset'
 import iconLight from '../../../build/tray_icon_light.png?asset'
-import windowsIcon from '../../../build/cherry-studio.ico?asset'
 
 const logger = loggerService.withContext('TrayService')
 
