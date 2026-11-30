@@ -1,5 +1,4 @@
 import { Icon } from '@iconify/react'
-import { useNavigate } from '@tanstack/react-router'
 import {
   ArrowBigUp,
   Download,
@@ -12,8 +11,7 @@ import {
   RefreshCw,
   Settings2,
   Terminal,
-  Trash2,
-  TriangleAlert
+  Trash2
 } from 'lucide-react'
 import type { FC } from 'react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -126,7 +124,6 @@ const EnvironmentDependencies: FC<EnvironmentDependenciesProps> = ({ mini = fals
   const [snapshots, setSnapshots] = useState<Record<string, BinaryToolSnapshot>>({})
   const [installedSizes, setInstalledSizes] = useState<BinaryToolInstalledSizes>({})
   const [sizeSnapshotGeneration, setSizeSnapshotGeneration] = useState(-1)
-  const [resolutionsReady, setResolutionsReady] = useState(false)
   const [latestVersions, setLatestVersions] = useState<Record<string, string> | null>(null)
   const [checkingUpdates, setCheckingUpdates] = useState(false)
   const [showAddDialog, setShowAddDialog] = useState(false)
@@ -148,7 +145,6 @@ const EnvironmentDependencies: FC<EnvironmentDependenciesProps> = ({ mini = fals
   })
   if (deleteTarget) deleteTargetRef.current = deleteTarget
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const mountedRef = useRef(true)
   const resolutionRequestIdRef = useRef(0)
   const latestRequestIdRef = useRef(0)
@@ -172,7 +168,6 @@ const EnvironmentDependencies: FC<EnvironmentDependenciesProps> = ({ mini = fals
       )
       if (!mountedRef.current || requestId !== resolutionRequestIdRef.current) return false
       setSnapshots(nextSnapshots)
-      setResolutionsReady(true)
       setSizeSnapshotGeneration(sizeGeneration)
       const queryFailure = Object.values(nextSnapshots).find(
         (snapshot) => snapshot.application?.status === 'unknown' && snapshot.application.reason === 'query_failed'
@@ -362,28 +357,7 @@ const EnvironmentDependencies: FC<EnvironmentDependenciesProps> = ({ mini = fals
     }
   }, [extraTools, mini, sizeSnapshotGeneration])
 
-  if (mini) {
-    if (!resolutionsReady) {
-      return null
-    }
-
-    const uvAvailable = !!snapshots.uv && snapshots.uv.availability.source !== 'none'
-    const bunAvailable = !!snapshots.bun && snapshots.bun.availability.source !== 'none'
-    if (uvAvailable && bunAvailable) {
-      return null
-    }
-
-    return (
-      <Button
-        className="nodrag h-8 rounded-lg px-2 text-destructive shadow-none hover:text-destructive"
-        variant="ghost"
-        aria-label={t('settings.dependencies.title')}
-        title={t('settings.dependencies.title')}
-        onClick={() => navigate({ to: '/settings/dependencies' })}>
-        <TriangleAlert size={14} />
-      </Button>
-    )
-  }
+  if (mini) return null
 
   return (
     <div className="flex flex-col gap-5">

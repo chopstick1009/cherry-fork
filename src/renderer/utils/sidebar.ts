@@ -49,17 +49,7 @@ function getConversationSearchParamFromUrl(url: string, name: string): string | 
  */
 const SIDEBAR_APP_DEFINITIONS = [
   {
-    id: 'agents',
-    routePrefix: '/app/agents',
-    conversationRoute: {
-      keyFromUrl: (url) => getConversationSearchParamFromUrl(url, CONVERSATION_ROUTES.agent.keyParam),
-      urlForKey: (key) => conversationRouteUrl({ conversationType: 'agent', conversationId: key })
-    }
-  },
-  {
     id: 'assistants',
-    // `routePrefix` must stay a string literal — the knowledge-manifest generator reads it
-    // with ts-morph. `conversationRoute` below carries the same path from the shared contract.
     routePrefix: '/app/chat',
     conversationRoute: {
       keyFromUrl: (url) => getConversationSearchParamFromUrl(url, CONVERSATION_ROUTES.assistant.keyParam),
@@ -67,42 +57,12 @@ const SIDEBAR_APP_DEFINITIONS = [
     }
   },
   {
-    id: 'scheduled_tasks',
-    routePrefix: '/app/scheduled-tasks'
-  },
-  {
-    id: 'paintings',
-    routePrefix: '/app/paintings',
-    resolveUrl: ({ defaultPaintingProvider }) => `/app/paintings/${defaultPaintingProvider}`
-  },
-  {
-    id: 'marketplace',
-    routePrefix: '/app/marketplace'
-  },
-  {
-    id: 'translate',
-    routePrefix: '/app/translate'
-  },
-  {
-    id: 'mini_app',
-    routePrefix: '/app/mini-app',
-    exactRouteFocus: true
-  },
-  {
-    id: 'knowledge',
-    routePrefix: '/app/knowledge'
-  },
-  {
-    id: 'files',
-    routePrefix: '/app/files'
-  },
-  {
-    id: 'code_tools',
-    routePrefix: '/app/code'
-  },
-  {
-    id: 'notes',
-    routePrefix: '/app/notes'
+    id: 'agents',
+    routePrefix: '/app/agents',
+    conversationRoute: {
+      keyFromUrl: (url) => getConversationSearchParamFromUrl(url, CONVERSATION_ROUTES.agent.keyParam),
+      urlForKey: (key) => conversationRouteUrl({ conversationType: 'agent', conversationId: key })
+    }
   }
 ] as const satisfies readonly SidebarAppDefinition[]
 
@@ -157,17 +117,23 @@ export function isSidebarAppId(value: string): value is SidebarAppId {
 
 export const SIDEBAR_SHORTCUT_PROVIDER_IDS = {
   APP: 'core.app',
-  MINI_APP: 'core.mini-app',
-  AGENT: 'core.agent',
   ASSISTANT: 'core.assistant',
-  KNOWLEDGE_BASE: 'core.knowledge-base',
   TOPIC: 'core.topic',
-  AGENT_SESSION: 'core.agent-session',
-  FILE_ENTRY: 'core.file-entry',
-  CODE_CLI: 'core.code-cli'
+  AGENT: 'core.agent',
+  AGENT_SESSION: 'core.agent-session'
 } as const
 
-const RETIRED_SIDEBAR_SHORTCUT_PROVIDER_IDS = new Set(['core.skill', 'core.mcp-server', 'core.provider'])
+const RETIRED_SIDEBAR_SHORTCUT_PROVIDER_IDS = new Set([
+  'core.skill',
+  'core.mcp-server',
+  'core.provider',
+  'core.mini-app',
+  'core.agent',
+  'core.knowledge-base',
+  'core.agent-session',
+  'core.file-entry',
+  'core.code-cli'
+])
 
 export function createSidebarShortcutTarget(
   providerId: string,
@@ -183,8 +149,6 @@ export function createSidebarShortcutTarget(
 
 const LEGACY_PROVIDER_BY_TYPE = {
   app: SIDEBAR_SHORTCUT_PROVIDER_IDS.APP,
-  mini_app: SIDEBAR_SHORTCUT_PROVIDER_IDS.MINI_APP,
-  agent: SIDEBAR_SHORTCUT_PROVIDER_IDS.AGENT,
   assistant: SIDEBAR_SHORTCUT_PROVIDER_IDS.ASSISTANT
 } as const
 
@@ -279,31 +243,6 @@ export function getVisibleSidebarShortcutItems(values: readonly unknown[] | unde
   return normalizeSidebarShortcutItems(values).filter(isSidebarShortcutItem)
 }
 
-function isBuiltInAppShortcutTarget(target: SidebarShortcutTarget): target is SidebarShortcutTarget & {
-  locator: { providerId: 'core.app'; resourceId: SidebarAppId }
-} {
-  return (
-    target.locator.providerId === SIDEBAR_SHORTCUT_PROVIDER_IDS.APP &&
-    (target.activationId === undefined || target.activationId === 'reveal') &&
-    isSidebarAppId(target.locator.resourceId)
-  )
-}
-
-export function getVisibleSidebarAppIds(values: readonly unknown[] | undefined): SidebarAppId[] {
-  return getVisibleSidebarShortcutItems(values).flatMap((item) => {
-    const { target } = item
-    return isBuiltInAppShortcutTarget(target) ? [target.locator.resourceId] : []
-  })
-}
-
-export function getSidebarDefaultLandingUrl(
-  values: readonly unknown[] | undefined,
-  defaultPaintingProvider: string
-): string {
-  const firstApp = getVisibleSidebarAppIds(values)[0]
-  return firstApp ? getSidebarMenuPath(firstApp, defaultPaintingProvider) : ''
-}
-
 export function addSidebarShortcut(
   values: readonly unknown[] | undefined,
   target: SidebarShortcutTarget,
@@ -312,16 +251,7 @@ export function addSidebarShortcut(
   const items = normalizeSidebarShortcutItems(values)
   const id = createSidebarShortcutId(target)
   if (items.some((item) => isSidebarShortcutItem(item) && item.id === id)) return items
-  const chatIndex =
-    isBuiltInAppShortcutTarget(target) && target.locator.resourceId === 'scheduled_tasks'
-      ? items.findIndex(
-          (item) =>
-            isSidebarShortcutItem(item) &&
-            isBuiltInAppShortcutTarget(item.target) &&
-            item.target.locator.resourceId === 'assistants'
-        )
-      : -1
-  const insertIndex = chatIndex === -1 ? items.length : chatIndex + 1
+  const insertIndex = items.length
   return [
     ...items.slice(0, insertIndex),
     {
@@ -385,68 +315,4 @@ export function isSidebarShortcutPinned(
 ): boolean {
   const id = createSidebarShortcutId(target)
   return getVisibleSidebarShortcutItems(values).some((item) => item.id === id)
-}
-
-// --- Launchpad app order --------------------------------------------------
-//
-// The launchpad orders its built-in app tiles through its own preference
-// (`ui.launchpad.app_order`), completely independent of the sidebar favorites
-// order. Mini app tiles are ordered by their global `orderKey` instead, so the
-// launchpad never reads or writes `ui.sidebar_shortcut`.
-
-/**
- * The ordered launchpad app ids. Stored order is filtered to valid app ids and
- * deduped; any app missing from storage (e.g. an empty default or a newly added
- * app) is appended in canonical order, so a partial or empty store still yields
- * every app exactly once.
- */
-export function getOrderedLaunchpadApps(stored: readonly string[] | undefined): SidebarAppId[] {
-  const seen = new Set<SidebarAppId>()
-  const ordered: SidebarAppId[] = []
-
-  for (const id of stored ?? []) {
-    if (isSidebarAppId(id) && !seen.has(id)) {
-      seen.add(id)
-      ordered.push(id)
-    }
-  }
-  for (const id of SIDEBAR_FAVORITE_ORDER) {
-    if (!seen.has(id)) {
-      seen.add(id)
-      if (id === 'marketplace' && ordered.includes('paintings')) {
-        ordered.splice(ordered.indexOf('paintings') + 1, 0, id)
-      } else {
-        ordered.push(id)
-      }
-    }
-  }
-
-  return ordered
-}
-
-/**
- * Reorder the launchpad app list to `orderedIds` (typically the rendered tile
- * order after a drag). Unknown ids are dropped and any app missing from the
- * requested order is kept at the end so a partial order never loses apps.
- */
-export function reorderLaunchpadApps(
-  stored: readonly string[] | undefined,
-  orderedIds: readonly string[]
-): SidebarAppId[] {
-  const current = getOrderedLaunchpadApps(stored)
-  const currentSet = new Set(current)
-  const seen = new Set<SidebarAppId>()
-  const next: SidebarAppId[] = []
-
-  for (const id of orderedIds) {
-    if (isSidebarAppId(id) && currentSet.has(id) && !seen.has(id)) {
-      seen.add(id)
-      next.push(id)
-    }
-  }
-  for (const id of current) {
-    if (!seen.has(id)) next.push(id)
-  }
-
-  return next
 }

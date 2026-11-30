@@ -4,14 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { cacheService } from '@data/CacheService'
 import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
-import { useAgentTabIconChangeSync } from '@renderer/hooks/agent/useAgentTabIconChangeSync'
-import { useAgentSessionAutoRenameSync } from '@renderer/hooks/agent/useSession'
 import { useCommandHandler } from '@renderer/hooks/command'
 import { useConversationTabTitleChangeSync } from '@renderer/hooks/tab'
 import { useCustomCss } from '@renderer/hooks/useCustomCss'
 import { useLanguageSync } from '@renderer/hooks/useLanguageSync'
 import useMacTransparentWindow from '@renderer/hooks/useMacTransparentWindow'
-import { useMiniAppListSync } from '@renderer/hooks/useMiniApps'
 import { useTopicAutoRenameSync } from '@renderer/hooks/useTopic'
 import { useWebSearchFallbackNotice } from '@renderer/hooks/useWebSearchFallbackNotice'
 import { useWheelZoom } from '@renderer/hooks/useWheelZoom'
@@ -121,12 +118,9 @@ export function useWindowRuntime(): void {
 
   // Each BrowserWindow has its own SWR cache, so both keep their own invalidation.
   useTopicAutoRenameSync()
-  useAgentSessionAutoRenameSync()
   // Relabels tabs bound to a renamed conversation, whichever window renamed it.
   useConversationTabTitleChangeSync()
-  useAgentTabIconChangeSync()
 
   // Launcher-list convergence after IPC-side writes: exactly once per window,
   // and outside every `<Activity>`.
-  useMiniAppListSync()
 }

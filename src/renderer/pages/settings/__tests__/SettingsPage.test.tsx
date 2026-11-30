@@ -146,16 +146,11 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('button', { name: 'settings.search.placeholder' })).toBeInTheDocument()
   })
 
-  it('opens General and local model settings', () => {
+  it('opens General settings', () => {
     render(<SettingsPage />)
 
-    const generalItem = screen.getByRole('button', { name: '通用' })
-    const localModelsItem = screen.getByRole('button', { name: '本地模型' })
-
-    fireEvent.click(generalItem)
+    fireEvent.click(screen.getByRole('button', { name: '通用' }))
     expect(navigateMock).toHaveBeenCalledWith({ to: '/settings/general' })
-    fireEvent.click(localModelsItem)
-    expect(navigateMock).toHaveBeenCalledWith({ to: '/settings/local-models' })
   })
 
   it('exposes device connections as its own settings destination without developer mode', () => {
@@ -168,32 +163,12 @@ describe('SettingsPage', () => {
     expect(navigateMock).toHaveBeenCalledWith({ to: '/settings/device-connections' })
   })
 
-  it('exposes Voice as a searchable personal settings destination', () => {
+  it('opens skills and exposes built-in tool settings', () => {
     render(<SettingsPage />)
 
-    fireEvent.click(screen.getByRole('button', { name: '语音' }))
-
-    expect(navigateMock).toHaveBeenCalledWith({ to: '/settings/voice' })
-  })
-
-  it('opens dependency settings', () => {
-    render(<SettingsPage />)
-
-    fireEvent.click(screen.getByRole('button', { name: '环境依赖' }))
-    expect(navigateMock).toHaveBeenCalledWith({ to: '/settings/dependencies' })
-  })
-
-  it('opens skills and built-in prompt management', () => {
-    render(<SettingsPage />)
-
-    const skillsItem = screen.getByRole('button', { name: '技能' })
-
-    fireEvent.click(skillsItem)
+    fireEvent.click(screen.getByRole('button', { name: '技能' }))
     expect(navigateMock).toHaveBeenCalledWith({ to: '/settings/skills' })
-
-    const builtinToolsItem = screen.getByRole('button', { name: '内置工具' })
-    fireEvent.click(builtinToolsItem)
-    expect(navigateMock).toHaveBeenCalledWith({ to: '/settings/prompts' })
+    expect(screen.getByRole('button', { name: '内置工具' })).toBeInTheDocument()
   })
 
   it('shows the six built-in settings destinations in a secondary menu and preserves their routes', () => {
@@ -205,6 +180,7 @@ describe('SettingsPage', () => {
       ['电脑操作', '/settings/computer-use'],
       ['浏览器', '/settings/browser'],
       ['网络搜索', '/settings/websearch'],
+      ['apiGateway.title', '/settings/api-gateway'],
       ['文档处理', '/settings/file-processing'],
       ['OCR', '/settings/ocr']
     ]
@@ -212,11 +188,10 @@ describe('SettingsPage', () => {
       destinations.map(([label]) => label)
     )
     for (const [label, route] of destinations) {
-      fireEvent.click(menu.getByRole('button', { name: label }))
+      const accessibleLabel = label === 'ModelContextProtocolMCP' ? 'ModelContextProtocol MCP' : label
+      fireEvent.click(menu.getByRole('button', { name: accessibleLabel }))
       expect(navigateMock).toHaveBeenLastCalledWith({ to: route })
     }
-    expect(menu.queryByRole('button', { name: 'MCP' })).not.toBeInTheDocument()
-    expect(menu.queryByRole('button', { name: '技能' })).not.toBeInTheDocument()
   })
 
   it('updates the secondary selection on direct navigation and removes it on other settings pages', () => {

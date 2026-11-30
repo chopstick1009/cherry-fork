@@ -16,6 +16,13 @@
 
 ## 已知问题与处理办法
 
+### 2026-11-30：纯聊天精简的构建与配置返工
+
+- **现象**：删除 Renderer 页面后，首次构建仍引用划词窗口的四个 HTML 入口，构建报告 unresolved entry。删除入口后，第二次编辑 Electron Vite 配置时只读取了前 230 行并整文件写回，导致配置被截断。
+- **已确认处理**：从 HEAD 恢复完整的 electron.vite.config.ts，使用精确文本编辑移除划词、小程序主题资产、快捷助手和截图的构建入口，再运行 Oxfmt。最终 pnpm typecheck 和 pnpm build 均通过。
+- **边界决定**：移除了纯 UI 入口和不再使用的 Renderer 宿主。文件处理、模型翻译配置、MCP、技能、归档及内部 Agent 数据契约仍被聊天或保留设置使用，因此继续保留。
+- 后续按用户补充要求移除了 MCP 设置、MCP 市场、MCP Renderer 页面和 Composer MCP 工具。主进程 MCP 服务、API Gateway MCP 代理、Agent 关联数据和历史 schema 仍属于共享跨进程层，未在本轮删除。
+
 ### 2026-11-30：fork 继承上游 GitHub Actions 定时任务
 
 - **现象**：fork `chopstick1009/cherry-fork` 的每日 CI 和 E2E 定时运行。CI 在 `Check formatting` 失败，E2E 构建成功后在 Windows/macOS 的桌面回归和 smoke 阶段失败。

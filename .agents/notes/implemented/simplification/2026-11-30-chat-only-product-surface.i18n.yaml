@@ -1,0 +1,5 @@
+# Bilingual-pair consistency record (docs/dev/i18n/README.md).
+# After editing either side, update its counterpart and re-record with:
+#   pnpm docs:check-pairing --write .agents/notes/implemented/simplification/2026-11-30-chat-only-product-surface.md
+2026-11-30-chat-only-product-surface.md: 181d3ca6d9026f53482f96e81b134bd378b3bda2
+2026-11-30-chat-only-product-surface.zh.md: 57f0864b4d1df7fbb6540b411e81aa7764e82882

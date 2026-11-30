@@ -19,15 +19,13 @@ import { MIN_WINDOW_HEIGHT, SECOND_MIN_WINDOW_WIDTH } from '@shared/utils/window
 import Sidebar from '../app/Sidebar'
 import { createRecentRouteEntryFromTab, recordGlobalSearchRecentEntry } from '../GlobalSearch/globalSearchGroups'
 import GlobalSearchPopup from '../GlobalSearch/GlobalSearchPopup'
-import MiniAppTabsPool from '../MiniApp/MiniAppTabsPool'
 import { NotificationCenterProvider } from '../NotificationCenter'
 import { ResourceViewSourceProvider } from '../ResourceViewSourceProvider'
 import { AppShellTabBar } from './AppShellTabBar'
 import { TabRouter } from './TabRouter'
 
 // Routes whose pages stay usable below the global minimum window width.
-const isCompactMinWidthRoute = (url?: string): boolean =>
-  !!url && (url.startsWith('/app/chat') || url.startsWith('/app/agents') || url.startsWith('/app/scheduled-tasks'))
+const isCompactMinWidthRoute = (url?: string): boolean => !!url && url.startsWith('/app/chat')
 
 export const AppShell = () => (
   <NotificationCenterProvider>
@@ -262,9 +260,6 @@ const AppShellContent = () => {
                 />
               ))}
           </ResourceViewSourceProvider>
-
-          {/* MiniApp keep-alive WebView pool — global, shared across modes */}
-          <MiniAppTabsPool />
         </main>
       </div>
     </>
