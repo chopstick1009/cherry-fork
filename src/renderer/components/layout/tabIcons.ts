@@ -1,45 +1,12 @@
-import {
-  Code,
-  Clock,
-  FileSearch,
-  Folder,
-  Globe,
-  Languages,
-  LayoutGrid,
-  MessageCircle,
-  MousePointerClick,
-  NotepadText,
-  Palette,
-  Rocket,
-  ScanSearch,
-  Settings,
-  Sparkles,
-  Store
-} from 'lucide-react'
+import { Globe, MessageCircle, Settings } from 'lucide-react'
 
 import type { Tab } from '@renderer/hooks/tab'
 import { parseAppRouteUrl } from '@renderer/utils/appRouteUrl'
 
 export type IconComponent = React.FC<{ size?: number; strokeWidth?: number; className?: string }>
 
-// ─── Route → Icon mapping ─────────────────────────────────────────────────────
-
 export const ROUTE_ICONS: Record<string, IconComponent> = {
   '/app/chat': MessageCircle,
-  '/app/browser': Globe,
-  '/app/agents': MousePointerClick,
-  '/app/scheduled-tasks': Clock,
-  '/app/paintings': Palette,
-  '/app/marketplace': Store,
-  '/app/translate': Languages,
-  '/app/mini-app': LayoutGrid,
-  '/app/launchpad': Rocket,
-  '/app/knowledge': FileSearch,
-  '/app/file-preview': ScanSearch,
-  '/app/files': Folder,
-  '/app/code': Code,
-  '/app/notes': NotepadText,
-  '/app/release-notes': Sparkles,
   '/settings': Settings
 }
 

@@ -1,4 +1,4 @@
-import { ArrowLeft, Plus, X } from 'lucide-react'
+import { ArrowLeft, X } from 'lucide-react'
 import {
   cloneElement,
   isValidElement,
@@ -44,7 +44,7 @@ type AppShellTabBarProps = {
   pinTab: (id: string) => void
   unpinTab: (id: string) => void
   detachTab?: (id: string) => void
-  openTab: (url: string, options?: OpenTabOptions) => string
+  openTab?: (url: string, options?: OpenTabOptions) => string
 }
 
 // ─── Drag item props (grouped to reduce sub-component prop count) ─────────────
@@ -600,8 +600,7 @@ export const AppShellTabBar = ({
   reorderTabs,
   pinTab,
   unpinTab,
-  detachTab,
-  openTab
+  detachTab
 }: AppShellTabBarProps) => {
   const { t } = useTranslation()
   const isMacTransparentWindow = useMacTransparentWindow()
@@ -663,11 +662,7 @@ export const AppShellTabBar = ({
   const stripPointerInsideRef = useRef(false)
   const thawAfterCollapseRef = useRef(false)
   const handleStripMouseLeaveRef = useRef<() => void>(() => undefined)
-  // The deferred close/handover callbacks (double-rAF + 200ms) must not act on
-  // click-time closures: TabsProvider's closeTabs reads tabs/activeTabId
-  // non-functionally, so a stale reference computes fallback/active decisions
-  // against a world that no longer exists (e.g. two rapid closes skip the
-  // launchpad fallback and leave a dangling active id).
+  // Deferred close callbacks must not act on stale tab state.
   const closeTabRef = useRef(closeTab)
   closeTabRef.current = closeTab
   const setActiveTabRef = useRef(setActiveTab)
@@ -782,7 +777,6 @@ export const AppShellTabBar = ({
   const {
     tabBarRef,
     tabListRef: stripRef,
-    rightInsetRef,
     tabRefs,
     noTransition,
     getTranslateX,
@@ -825,10 +819,6 @@ export const AppShellTabBar = ({
 
   // ─── Action handlers ────────────────────────────────────────────────────────
 
-  const handleOpenLaunchpad = () => {
-    openTab('/app/launchpad', { title: t('title.launchpad'), forceNew: true, position: 'end' })
-  }
-
   // ─── Close-in-place freeze/thaw ─────────────────────────────────────────────
 
   /**
@@ -846,11 +836,7 @@ export const AppShellTabBar = ({
     // tab sits behind the strip's left edge) — fall back to the instant unfreeze.
     if (strip.scrollLeft > 0) return null
     const gap = 4 // strip gap-1
-    const launchpad = strip.querySelector<HTMLElement>('[data-launchpad-button]')
-    const rightLimit =
-      strip.getBoundingClientRect().right -
-      4 /* pr-1 */ -
-      (launchpad ? launchpad.offsetWidth + gap + 2 /* ml-0.5 */ : 0)
+    const rightLimit = strip.getBoundingClientRect().right - 4 /* pr-1 */
     // Tabs still collapsing left of the first alive tab shift its rect right by
     // their transient width; that space belongs to the post-close layout.
     const firstAliveIndex = normalTabs.findIndex((tab) => tab.id === aliveTabs[0].id)
@@ -1169,24 +1155,6 @@ export const AppShellTabBar = ({
               </TabRightClickMenu>
             )
           })}
-
-          {/* Launchpad button — sticky so it hugs the last tab but never scrolls away */}
-          {!isFocusedTab && (
-            <Tooltip placement="bottom" content={t('title.launchpad')} delay={800}>
-              <button
-                ref={rightInsetRef}
-                type="button"
-                data-launchpad-button
-                aria-label={t('title.launchpad')}
-                onClick={handleOpenLaunchpad}
-                className={cn(
-                  'sticky right-0 ml-0.5 flex h-7 w-7 shrink-0 appearance-none items-center justify-center rounded-[10px] border-0 bg-transparent p-0 text-muted-foreground shadow-none transition-colors [-webkit-app-region:no-drag] hover:text-sidebar-foreground',
-                  isMacTransparentWindow ? 'hover:bg-white/50 dark:hover:bg-white/8' : 'hover:bg-sidebar-accent'
-                )}>
-                <Plus size={14} />
-              </button>
-            </Tooltip>
-          )}
         </div>
 
         {isFocusedTab ? (
