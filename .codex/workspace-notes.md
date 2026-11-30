@@ -72,6 +72,7 @@
 
 - **2026-11-27 启动复验**：打包后验证 ASAR 内容与 D 盘数据映射，再更新开发版快捷方式。用快捷方式启动时，便携启动器先解包，本轮约 41 秒启动 Electron 子进程。以主窗口句柄、响应状态和 renderer 的 `--user-data-dir` 核对启动结果。仅看到启动器进程时继续观察解包进度。
 - 本日晚间从 Agent 终端启动便携包时，启动器解压后以 0 退出且没有窗口。直接给包内 Electron 传 `--enable-logging=stderr` 得到 `bad option` 和退出码 9。用 `node -p "process.env.ELECTRON_RUN_AS_NODE"` 查到子进程继承了 `1`。仅在启动命令的 PowerShell 进程执行 `[Environment]::SetEnvironmentVariable('ELECTRON_RUN_AS_NODE',$null,'Process')`，再打开开发版快捷方式，主窗口响应正常，两个 renderer 指向已有数据目录。
+- **2026-12-01 启动复发**：纯聊天精简完成后重新生成了 `package-build-chat-only-20261130`，但桌面 `Cherry Studio Dev.lnk` 仍指向旧的 `package-build-verified-20261127`，所以用户点击桌面入口看不到代码变化。更新快捷方式并注册相同的 `package/data` 后，旧包单实例仍接管了第一次新包启动。只退出已核实的旧便携启动器和主进程，再启动新快捷方式，确认 launcher、主窗口和窗口句柄均来自 `package-build-chat-only-20261130`，窗口响应正常。每次源码或配置大改后必须重新打包、更新快捷方式，并先退出旧开发包。
 - 使用 `Start-Process -RedirectStandardError` 捕获输出时，本环境中的 `NO_PROXY` 和 `no_proxy` 触发重复键异常。检查窗口可直接启动而不重定向，捕获诊断输出可用 `cmd.exe` 重定向。便携压缩期间中间 7z 文件曾显示 0 字节，7za 进程仍在工作；等待构建进程结束后得到 258,906,870 字节 EXE。
 
 ### 2026-11-27 PowerShell 中的 rg 路径和 Node 版本
