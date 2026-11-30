@@ -21,6 +21,7 @@
 - **现象**：fork `chopstick1009/cherry-fork` 的每日 CI 和 E2E 定时运行。CI 在 `Check formatting` 失败，E2E 构建成功后在 Windows/macOS 的桌面回归和 smoke 阶段失败。
 - **已确认原因**：定时任务属于上游 `CherryHQ/cherry-studio` 的持续检查。fork 没有上游的持续回归环境和凭据，定时 E2E 不适合作为个人 fork 的自动任务。CI 还发现全仓 Oxfmt 报告三个文件，另有一个未被任何源码引用的生成版 `electron.vite.config.1795303098697.mjs`。
 - **已验证处理**：删除 `.github/workflows/ci.yml` 和 `.github/workflows/e2e-regression-test.yml` 的 `schedule` 触发，保留 push、pull request 和手动触发。删除未引用生成版配置文件后，只对 `package.json` 和 `src/main/services/TrayService.ts` 应用 Oxfmt，整库格式检查通过。
+- 用户随后明确不需要这些自动检测，因此删除了 CI、E2E、CI Performance、CI 关闭 PR 取消和基础分支变更重跑这五个工作流，以及仅供它们使用的 `setup-validation` composite action。发布、同步和其他非测试自动化工作流仍保留。
 
 ### 2026-11-30：GitHub SSH 推送连接被端口 22 重置
 
