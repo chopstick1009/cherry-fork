@@ -458,6 +458,8 @@ const NO_ENSURE = [
   'app.root',
   'app.install',
   'app.exe_file',
+  // Launcher file path (not a directory): auto-ensure would mkdir the exe itself and log EEXIST on every portable launch.
+  'app.portable_executable',
   'app.extra_resources',
   'feature.voice.helper_file',
   'feature.external_app.native_file',

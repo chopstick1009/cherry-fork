@@ -73,6 +73,7 @@
 - **2026-11-27 启动复验**：打包后验证 ASAR 内容与 D 盘数据映射，再更新开发版快捷方式。用快捷方式启动时，便携启动器先解包，本轮约 41 秒启动 Electron 子进程。以主窗口句柄、响应状态和 renderer 的 `--user-data-dir` 核对启动结果。仅看到启动器进程时继续观察解包进度。
 - 本日晚间从 Agent 终端启动便携包时，启动器解压后以 0 退出且没有窗口。直接给包内 Electron 传 `--enable-logging=stderr` 得到 `bad option` 和退出码 9。用 `node -p "process.env.ELECTRON_RUN_AS_NODE"` 查到子进程继承了 `1`。仅在启动命令的 PowerShell 进程执行 `[Environment]::SetEnvironmentVariable('ELECTRON_RUN_AS_NODE',$null,'Process')`，再打开开发版快捷方式，主窗口响应正常，两个 renderer 指向已有数据目录。
 - **2026-12-01 启动复发**：纯聊天精简完成后重新生成了 `package-build-chat-only-20261130`，但桌面 `Cherry Studio Dev.lnk` 仍指向旧的 `package-build-verified-20261127`，所以用户点击桌面入口看不到代码变化。更新快捷方式并注册相同的 `package/data` 后，旧包单实例仍接管了第一次新包启动。只退出已核实的旧便携启动器和主进程，再启动新快捷方式，确认 launcher、主窗口和窗口句柄均来自 `package-build-chat-only-20261130`，窗口响应正常。每次源码或配置大改后必须重新打包、更新快捷方式，并先退出旧开发包。
+- **2026-12-17 启动复发（Electron 以 Node 模式退出）**：从 Agent 终端启动 `package-build-chat-only-20261130` 时 `ELECTRON_RUN_AS_NODE=1` 再次被继承。启动器约 36 秒完成解包并拉起 `Cherry Studio.exe`，但子进程按 Node 模式立刻退出，不写日志也没有窗口。在同一 PowerShell 进程清掉该变量后启动正常，主窗口约 2.6-3.9 秒出现。
 - 使用 `Start-Process -RedirectStandardError` 捕获输出时，本环境中的 `NO_PROXY` 和 `no_proxy` 触发重复键异常。检查窗口可直接启动而不重定向，捕获诊断输出可用 `cmd.exe` 重定向。便携压缩期间中间 7z 文件曾显示 0 字节，7za 进程仍在工作；等待构建进程结束后得到 258,906,870 字节 EXE。
 
 ### 2026-11-27 PowerShell 中的 rg 路径和 Node 版本
@@ -129,3 +130,13 @@
 - 隐藏快捷入口后，首次顶栏测试错误调用了 `RightPanelActions.open`，并把有自定义页头的笔记区当作通用页头来断言。分支测试使用 `tryOpen('branch')` 直接进入面板，笔记测试检查其实际内容。
 - 本次布局复验前，历史 `instance.json` 中的 PID 和 CDP 监听均已失效，且记录指向旧提交和共享数据。用临时 Chromium 加载当前 React 组件验证鼠标、键盘和长文本；记录中的端口和 PID 每次都需重新核对。
 - 本轮 4 个 renderer 文件共 106 个测试通过，同时输出 Vite 配置、路由扫描测试文件、循环依赖以及 React DOM 属性等警告；结果以测试断言、汇总和退出码为准。前次打包的可选平台依赖提示也出现在成功构建日志中；本轮核对到本地 app-builder-lib 的 490 个包文件和两处补丁均齐全。
+
+### 2026-12-17：开发版快捷方式启动明显慢于原版
+
+- **现象**：桌面 `Cherry Studio Dev.lnk` 指向 `.context/cherry-electron-dev/package-build-chat-only-20261130/cherry-studio-portable.exe`，每次启动约 40 秒才出现窗口；同一台机器上的原版安装版启动明显更快。启动日志显示主进程 `Bootstrap complete` 仅 0.6-1.8 秒，说明慢点不在主进程启动代码。
+- **已确认根因**：electron-builder 的 NSIS `portable` 目标每次启动都把整个应用重新解压到 `%TEMP%\ns*.tmp\app`。2026-12-17 19:35 实测：启动器 0.37 秒出现，`Cherry Studio.exe` 子进程 35.91 秒才出现，主窗口 39.65 秒；同一次构建的 `win-unpacked\Cherry Studio.exe` 直接启动时主窗口 2.6-3.9 秒出现。
+- **已验证处理**：把开发版快捷方式改为指向同一次构建的 `win-unpacked\Cherry Studio.exe`；在 `~/.cherrystudio/boot-config.json` 的 `app.user_data_path` 中为它增加与 portable 相同的 `D:\cherry-fork\.context\cherry-electron-dev\package\data` 映射；[注册脚本](../scripts/packaging/register-dev-portable-profile.cjs) 现在同时注册 portable 与 win-unpacked 两个 exe，重新构建后仍命中同一数据区。修改前的 BootConfig 备份在 `.context/boot-config.before-win-unpacked.json`。
+- **附带修复**：便携模式每次启动都会调用 `application.getPath('app.portable_executable')`；`Application.getPath` 按 `key.endsWith('file')` 识别文件键，误把启动器 exe 当目录执行 `mkdir` 并产生 `EEXIST` 警告。已在 [pathRegistry.ts](../src/main/core/paths/pathRegistry.ts) 的 `NO_ENSURE` 加入该键并补测试。
+- **附带处理**：切换到非 portable 后 `AppUpdaterService` 会在启动 5 秒后自动检查更新，但 dev 构建的 resources 没有 `app-update.yml`，于是每 5/10 分钟报 `ENOENT` 并广播 `app.updater.error`。portable 模式原本会跳过自动检查，因此本次在开发数据区的 preference 中把 `app.dist.auto_update.enabled` 置为 `false`（`Data/cherrystudio.sqlite`）；手动检查不受影响。
+- **测试结果**：`pnpm test:main src/main/core/paths/__tests__/pathRegistry.test.ts` 为 82 passed、2 failed。失败项 `keeps conditional Code Mate skill templates...` 和 `isolates the managed DeepSeek Harness workspace...` 来自工作区里未提交的精简改动已删除 `feature.code_cli.skills.builtin`、`feature.deepseek_harness.workspace` 的路径定义，与本次改动无关，未处理。
+- **环境经验**：当前 PATH 中没有 `pnpm`，`pwsh` 命令也不存在（`tools.pwsh` 实际是 Windows PowerShell）。本次用 `D:\NodeJS24.12\node-v24.12.0-win-x64\node.exe` 执行 DSH runtime 的 `pnpm.mjs`（12.6.0）；执行 `.ps1` 需要 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File`。

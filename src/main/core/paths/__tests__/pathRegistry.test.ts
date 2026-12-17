@@ -553,6 +553,10 @@ describe('pathRegistry.shouldAutoEnsure', () => {
       expect(shouldAutoEnsure('app.exe_file')).toBe(false)
     })
 
+    it('returns false for app.portable_executable so portable launches never mkdir over the launcher', () => {
+      expect(shouldAutoEnsure('app.portable_executable')).toBe(false)
+    })
+
     it('returns false for app.root', () => {
       expect(shouldAutoEnsure('app.root')).toBe(false)
     })
