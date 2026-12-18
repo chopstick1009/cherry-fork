@@ -13,18 +13,13 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { Button, Kbd, Tooltip } from '@cherrystudio/ui'
-import { cacheService } from '@data/CacheService'
-import { dataApiService } from '@data/DataApiService'
-import { loggerService } from '@logger'
 import { CommandContextMenu, type CommandContextMenuExtraItem } from '@renderer/components/command'
 import { OpenInNewWindowIcon } from '@renderer/components/icons/WindowIcons'
 import type { OpenTabOptions, Tab } from '@renderer/hooks/tab'
 import { useLeadingWindowControlsOverlay } from '@renderer/hooks/useLeadingWindowControlsOverlay'
 import useMacTransparentWindow from '@renderer/hooks/useMacTransparentWindow'
-import { toast } from '@renderer/services/toast'
 import { isMac, isWin } from '@renderer/utils/platform'
 import { cn } from '@renderer/utils/style'
-import { conversationRouteUrl } from '@shared/utils/conversationRoute'
 
 import { WindowControls } from '../WindowControls'
 import { ShellTabBarActions } from './ShellTabBarActions'
@@ -807,21 +802,19 @@ export const AppShellTabBar = ({
     [handleTabClick]
   )
 
-  const handleOpenNewChat = useCallback(async () => {
+  const handleOpenCurrentTabInNewTab = useCallback(() => {
     if (!openTab) return
-    const assistantId = cacheService.getPersist('ui.chat.last_used_assistant_id')
-    try {
-      const topic = await dataApiService.post('/topics', { body: assistantId ? { assistantId } : {} })
-      openTab(conversationRouteUrl({ conversationType: 'assistant', conversationId: topic.id }), {
-        title: t('chat.add.topic.title'),
-        forceNew: true,
-        position: 'end'
-      })
-    } catch (error) {
-      loggerService.withContext('AppShellTabBar').error('Failed to open a new conversation', error as Error)
-      toast.error(t('common.error'))
-    }
-  }, [openTab, t])
+    const activeTab = tabs.find((tab) => tab.id === activeTabId)
+    if (!activeTab) return
+    openTab(activeTab.url, {
+      forceNew: true,
+      position: 'end',
+      title: activeTab.title,
+      type: activeTab.type,
+      icon: activeTab.icon,
+      metadata: activeTab.metadata
+    })
+  }, [activeTabId, openTab, tabs])
 
   // ─── Tab dividers ───────────────────────────────────────────────────────────
 
@@ -1179,12 +1172,12 @@ export const AppShellTabBar = ({
           })}
 
           {!isFocusedTab && openTab ? (
-            <Tooltip content={t('chat.add.topic.title')} placement="bottom" delay={800}>
+            <Tooltip content={t('common.open_in_new_tab')} placement="bottom" delay={800}>
               <button
                 type="button"
-                data-new-conversation-button
-                aria-label={t('chat.add.topic.title')}
-                onClick={() => void handleOpenNewChat()}
+                data-open-in-new-tab-button
+                aria-label={t('common.open_in_new_tab')}
+                onClick={handleOpenCurrentTabInNewTab}
                 className={cn(
                   'sticky right-0 ml-0.5 flex h-7 w-7 shrink-0 appearance-none items-center justify-center rounded-[10px] border-0 bg-transparent p-0 text-muted-foreground shadow-none transition-colors [-webkit-app-region:no-drag] hover:text-sidebar-foreground',
                   isMacTransparentWindow ? 'hover:bg-white/50 dark:hover:bg-white/8' : 'hover:bg-sidebar-accent'

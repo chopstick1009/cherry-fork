@@ -1,11 +1,15 @@
+import { MockUseDataApiUtils, mockUseMutation, mockUseQuery } from '@test-mocks/renderer/useDataApi'
 import { mockUsePreference, MockUsePreferenceUtils } from '@test-mocks/renderer/usePreference'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode, PropsWithChildren } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { MessageAnnotationsProvider } from '@renderer/components/chat/messages/annotations/MessageAnnotationsContext'
 import { ResourcePaneCountButton, useRightPanelActions } from '@renderer/components/chat/panes/Shell'
+import { TextSelectionToolbar } from '@renderer/components/TextSelectionToolbar'
 import type * as CommandHooks from '@renderer/hooks/command'
+import type { Annotation } from '@shared/data/types/annotation'
 import type { EventPayload } from '@shared/ipc/types'
 
 import { TopicRightPane } from '../TopicRightPane'
@@ -16,6 +20,8 @@ function OpenBranchPane() {
 }
 
 const defaultPreferenceImplementation = mockUsePreference.getMockImplementation()!
+const defaultUseQueryImplementation = mockUseQuery.getMockImplementation()!
+const defaultUseMutationImplementation = mockUseMutation.getMockImplementation()!
 let browserOpenListener: (payload: EventPayload<'browser.pane.open_requested'>) => void
 
 const useCommandHandlerMock = vi.hoisted(() => vi.fn())
@@ -504,5 +510,142 @@ describe('TopicRightPane', () => {
     act(() => listener({ sessionId: 'topic-a', scope: 'topic' }))
     expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'true')
     expect(screen.getByText('Session browser')).toBeVisible()
+  })
+})
+
+const annotationTopicId = 'topic-annotations'
+const annotationMessageId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+const annotationPartId = `${annotationMessageId}-part-0`
+
+function existingAnnotation(): Annotation {
+  return {
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    topicId: annotationTopicId,
+    messageId: annotationMessageId,
+    role: 'assistant',
+    partId: annotationPartId,
+    kind: 'followup',
+    start: 0,
+    end: 6,
+    exact: 'Review',
+    prefix: '',
+    suffix: ' this answer.',
+    content: 'Why?',
+    createdAt: '2026-11-21T00:00:00.000Z',
+    updatedAt: '2026-11-21T00:00:00.000Z'
+  }
+}
+
+function renderAnnotationsWithPane(
+  annotations: Annotation[],
+  createTrigger = vi.fn().mockResolvedValue({ topicId: annotationTopicId })
+) {
+  MockUseDataApiUtils.mockQueryData('/topics/:topicId/annotations', annotations)
+  MockUseDataApiUtils.mockMutationWithTrigger('POST', '/topics/:topicId/annotations', createTrigger)
+  render(
+    <TopicRightPane.Scope topicId={annotationTopicId}>
+      <TopicRightPane.Shortcuts />
+      <TopicRightPane.Viewport />
+      <MessageAnnotationsProvider topicId={annotationTopicId}>
+        <TextSelectionToolbar onCopy={vi.fn()} onQuote={vi.fn()} onSaveToNotes={vi.fn()} isSavingNote={false}>
+          <article data-message-id={annotationMessageId} data-message-role="assistant">
+            <p data-message-part-id={annotationPartId}>Review this answer.</p>
+          </article>
+        </TextSelectionToolbar>
+      </MessageAnnotationsProvider>
+    </TopicRightPane.Scope>
+  )
+  return createTrigger
+}
+
+async function selectMessageText() {
+  const text = screen.getByText('Review this answer.').firstChild as Text
+  fireEvent(text.parentElement!, new MouseEvent('pointerdown', { button: 0, bubbles: true }))
+  const range = document.createRange()
+  range.setStart(text, 0)
+  range.setEnd(text, 6)
+  window.getSelection()?.removeAllRanges()
+  window.getSelection()?.addRange(range)
+  fireEvent(document, new Event('selectionchange'))
+  fireEvent(text.parentElement!, new MouseEvent('pointerup', { button: 0, bubbles: true }))
+  await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+}
+
+describe('annotation pane opening', () => {
+  let highlightRegistry: Map<string, unknown>
+
+  beforeEach(() => {
+    highlightRegistry = new Map<string, unknown>()
+    Object.defineProperty(globalThis, 'CSS', { configurable: true, value: { highlights: highlightRegistry } })
+    Object.defineProperty(globalThis, 'Highlight', { configurable: true, value: class Highlight {} })
+    Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => new DOMRect(100, 100, 80, 20)
+    })
+    Object.defineProperty(Range.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => [new DOMRect(100, 100, 80, 20)]
+    })
+    window.getSelection()?.removeAllRanges()
+  })
+
+  afterEach(() => {
+    mockUseQuery.mockImplementation(defaultUseQueryImplementation)
+    mockUseMutation.mockImplementation(defaultUseMutationImplementation)
+    delete (globalThis as { CSS?: unknown }).CSS
+    delete (globalThis as { Highlight?: unknown }).Highlight
+    window.getSelection()?.removeAllRanges()
+  })
+
+  it('creates an underline from selected text without opening the annotations pane', async () => {
+    const createTrigger = renderAnnotationsWithPane([])
+
+    await selectMessageText()
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'webview.annotation.underline' }))
+
+    await waitFor(() =>
+      expect(createTrigger).toHaveBeenCalledWith({
+        params: { topicId: annotationTopicId },
+        body: expect.objectContaining({ kind: 'underline', exact: 'Review', content: null })
+      })
+    )
+    expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'false')
+  })
+
+  it.each(['thought', 'followup'] as const)(
+    'saves a %s from selected text without opening the annotations pane',
+    async (kind) => {
+      const createTrigger = renderAnnotationsWithPane([])
+      const user = userEvent.setup()
+
+      await selectMessageText()
+      await user.click(await screen.findByRole('button', { name: `webview.annotation.${kind}` }))
+      const editor = await screen.findByRole('dialog', { name: `webview.annotation.${kind}` })
+      expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'false')
+
+      await user.type(screen.getByRole('textbox'), 'A note')
+      await user.click(screen.getByRole('button', { name: 'webview.annotation.save' }))
+
+      await waitFor(() =>
+        expect(createTrigger).toHaveBeenCalledWith({
+          params: { topicId: annotationTopicId },
+          body: expect.objectContaining({ kind, content: 'A note', exact: 'Review' })
+        })
+      )
+      await waitFor(() => expect(editor).not.toBeInTheDocument())
+      expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'false')
+    }
+  )
+
+  it('opens the annotations pane and selects the annotation when clicking existing highlighted text', async () => {
+    renderAnnotationsWithPane([existingAnnotation()])
+
+    await waitFor(() => expect(highlightRegistry.has('chat-annotation-followup')).toBe(true))
+    fireEvent.click(screen.getByText('Review this answer.'), { clientX: 120, clientY: 110 })
+
+    expect(await screen.findByRole('dialog', { name: 'webview.annotation.followup' })).toBeInTheDocument()
+    expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'true')
+    expect(screen.getByRole('button', { name: /Review/ })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('textbox')).toHaveValue('Why?')
   })
 })

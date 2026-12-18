@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
+import { mockDataApiService } from '@test-mocks/renderer/DataApiService'
 import { MockUseCacheUtils } from '@test-mocks/renderer/useCache'
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -311,9 +312,14 @@ describe('AppShellTabBar', () => {
     expect(screen.getByRole('button', { name: 'Emoji' })).toHaveAttribute('title', 'Emoji')
   })
 
-  it('opens a new conversation tab from the plus button while a middle tab is active', async () => {
+  it('opens the active conversation in a new tab from the plus button without creating a topic', async () => {
     const user = userEvent.setup()
-    MockUseCacheUtils.setPersistCacheValue('ui.tab.normal_tabs', [createTab('home'), createTab('a'), createTab('b')])
+    const conversationTabs = [
+      createTab('home', { url: '/app/chat?topicId=home', title: 'Home' }),
+      createTab('a', { url: '/app/chat?topicId=alpha', title: 'Alpha', icon: 'emoji:🎉' }),
+      createTab('b', { url: '/app/chat?topicId=beta', title: 'Beta' })
+    ]
+    MockUseCacheUtils.setPersistCacheValue('ui.tab.normal_tabs', conversationTabs)
     MockUseCacheUtils.setPersistCacheValue('ui.tab.active_tab_id', 'a')
     function TabBar() {
       return <AppShellTabBar {...useTabsContext()} />
@@ -327,12 +333,18 @@ describe('AppShellTabBar', () => {
       )
     })
 
-    await user.click(screen.getByRole('button', { name: 'chat.add.topic.title' }))
+    await user.click(screen.getByRole('button', { name: 'common.open_in_new_tab' }))
 
     await waitFor(() => expect(result.current.tabs).toHaveLength(4))
     expect(result.current.tabs.slice(0, 3).map((tab) => tab.id)).toEqual(['home', 'a', 'b'])
-    expect(result.current.tabs.at(-1)?.url).toBe('/app/chat?topicId=new_topic')
-    expect(result.current.activeTabId).toBe(result.current.tabs.at(-1)?.id)
+    const duplicated = result.current.tabs.at(-1)
+    // The plus button duplicates the active tab's conversation — same URL, fresh tab identity.
+    expect(duplicated?.id).not.toBe('a')
+    expect(duplicated?.url).toBe('/app/chat?topicId=alpha')
+    expect(duplicated?.title).toBe('Alpha')
+    expect(duplicated?.icon).toBe('emoji:🎉')
+    expect(result.current.activeTabId).toBe(duplicated?.id)
+    expect(mockDataApiService.post).not.toHaveBeenCalled()
   })
 
   // Protect the persistent selected-tab indicator across selection and pointer closing.

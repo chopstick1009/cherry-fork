@@ -225,7 +225,6 @@ export function MessageAnnotationsProvider({ children, topicId }: MessageAnnotat
       const position = getEditorCenter(rootRef.current)
       editorMovedRef.current = false
       selection.removeAllRanges()
-      void EventEmitter.emit(EVENT_NAMES.OPEN_MESSAGE_ANNOTATIONS, { topicId })
       if (kind === 'underline') {
         void createAnnotation({
           params: { topicId },
