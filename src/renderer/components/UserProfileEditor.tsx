@@ -113,17 +113,17 @@ export function UserProfileEditor() {
             type="button"
             variant="ghost"
             aria-label={t('common.avatar')}
-            className="group relative size-20 min-h-20 shrink-0 rounded-full p-0 text-foreground shadow-none hover:bg-transparent hover:text-foreground focus-visible:bg-transparent">
+            className="group relative size-20 min-h-20 shrink-0 rounded-[33%] p-0 text-foreground shadow-none hover:bg-transparent hover:text-foreground focus-visible:bg-transparent">
             {isEmoji(avatar) ? (
-              <EmojiAvatar size={PROFILE_AVATAR_SIZE} fontSize={40} className="rounded-full">
+              <EmojiAvatar size={PROFILE_AVATAR_SIZE} fontSize={40} className="rounded-[33%]">
                 {avatar}
               </EmojiAvatar>
             ) : (
-              <Avatar className="size-20 rounded-full">
+              <Avatar className="size-20 rounded-[33%]">
                 <AvatarImage src={avatar} className="object-cover" />
               </Avatar>
             )}
-            <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-background/70 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-[33%] bg-background/70 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
               <Camera className="size-5" aria-hidden />
             </span>
           </Button>

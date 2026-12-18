@@ -200,4 +200,21 @@ describe('UserProfileEditor', () => {
     expect(screen.getByRole('button', { name: 'common.avatar' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'settings.general.user_name.label' })).toBeInTheDocument()
   })
+
+  it('uses the sidebar avatar corner ratio for the profile avatar, not a circle', () => {
+    render(<UserProfileEditor />)
+
+    const avatarButton = screen.getByRole('button', { name: 'common.avatar' })
+    expect(avatarButton).toHaveClass('rounded-[33%]')
+    expect(avatarButton).not.toHaveClass('rounded-full')
+    expect(screen.getByTestId('avatar')).toHaveClass('rounded-[33%]')
+  })
+
+  it('keeps the same rounded-square shape for an emoji profile avatar', () => {
+    MockUsePreferenceUtils.setPreferenceValue('app.user.avatar', '🙂')
+    render(<UserProfileEditor />)
+
+    expect(screen.getByTestId('emoji-avatar')).toHaveClass('rounded-[33%]')
+    expect(screen.getByRole('button', { name: 'common.avatar' })).toHaveClass('rounded-[33%]')
+  })
 })

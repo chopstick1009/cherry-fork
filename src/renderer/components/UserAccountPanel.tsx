@@ -92,11 +92,11 @@ export function UserAccountPanel({ onRequestClose }: { onRequestClose?: () => vo
           size="sm">
           <span className="flex w-4 shrink-0 items-center justify-center">
             {isEmoji(avatar) ? (
-              <EmojiAvatar size={20} fontSize={12} className="shrink-0">
+              <EmojiAvatar size={20} fontSize={12} className="shrink-0 rounded-[33%]">
                 {avatar}
               </EmojiAvatar>
             ) : (
-              <Avatar className="size-5 shrink-0 rounded-full">
+              <Avatar className="size-5 shrink-0 rounded-[33%]">
                 <AvatarImage src={avatar} className="object-cover" />
               </Avatar>
             )}

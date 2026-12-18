@@ -76,6 +76,24 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllEnvs())
 
 describe('UserAccountPanel', () => {
+  it('uses the sidebar avatar corner ratio in the account entry instead of a circle', async () => {
+    renderAccount(<UserAccountPanel />)
+    await screen.findByText('c***@cherry-ai.com')
+
+    const header = screen.getByRole('button', { name: '用户名' })
+    const avatar = header.querySelector('[data-slot="avatar"]')
+    expect(avatar).toHaveClass('rounded-[33%]')
+    expect(avatar).not.toHaveClass('rounded-full')
+  })
+
+  it('uses the same rounded-square shape for an emoji avatar in the account entry', async () => {
+    MockUsePreferenceUtils.setPreferenceValue('app.user.avatar', '🙂')
+    renderAccount(<UserAccountPanel />)
+    await screen.findByText('c***@cherry-ai.com')
+
+    expect(screen.getByText('🙂')).toHaveClass('rounded-[33%]')
+  })
+
   it('keeps the account entry label while loading and after signing out', async () => {
     const pendingStatus = deferred<{ ok: true; data: CherryCloudStatus }>()
     request.mockImplementation(() => pendingStatus.promise)
