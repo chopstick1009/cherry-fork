@@ -1,4 +1,3 @@
-import '@data/services/AgentGlobalSkillService'
 import { randomUUID } from 'node:crypto'
 
 import type { Client } from '@modelcontextprotocol/client'

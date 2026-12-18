@@ -125,12 +125,6 @@ export async function prepareDurableDesktop(
         )
       )
     }
-    const skills = pi.loadSkills({
-      cwd,
-      agentDir: application.getPath('feature.agents.pi.root'),
-      skillPaths: [...snapshot.additionalSkillPaths],
-      includeDefaults: false
-    })
     const registry = native.createRegistry()
     const coding = tools.createCodingTools({ images: await images.createNodePhotonImages() })
     const bash = tools.createBashTool({
@@ -187,13 +181,6 @@ export async function prepareDurableDesktop(
             }
           },
           {
-            key: 'skills',
-            render: () => ({
-              text: pi.formatSkillsForPrompt(skills.skills),
-              source: { kind: 'skills', resources: pi.skillPromptResources(skills.skills) }
-            })
-          },
-          {
             key: 'mcp_instructions',
             render: () =>
               snapshot.mcpInstructions
@@ -244,7 +231,7 @@ export async function prepareDurableDesktop(
         getPermissionMode: () => permissionMode,
         builtinRole: agent.configuration?.builtin_role,
         isDisabled,
-        additionalReadOnlyRoots: [...snapshot.additionalSkillPaths, application.getPath('feature.agents.outputs')],
+        additionalReadOnlyRoots: [application.getPath('feature.agents.outputs')],
         autoApprovedTools: policies('auto'),
         approvalRequiredTools: policies('required'),
         nonBypassableApprovalTools: policies('required', true),

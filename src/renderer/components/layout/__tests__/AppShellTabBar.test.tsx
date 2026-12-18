@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import { MockUseCacheUtils } from '@test-mocks/renderer/useCache'
-import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps, ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -311,7 +311,7 @@ describe('AppShellTabBar', () => {
     expect(screen.getByRole('button', { name: 'Emoji' })).toHaveAttribute('title', 'Emoji')
   })
 
-  it('appends a fresh launchpad from the plus button while a middle tab is active', async () => {
+  it('opens a new conversation tab from the plus button while a middle tab is active', async () => {
     const user = userEvent.setup()
     MockUseCacheUtils.setPersistCacheValue('ui.tab.normal_tabs', [createTab('home'), createTab('a'), createTab('b')])
     MockUseCacheUtils.setPersistCacheValue('ui.tab.active_tab_id', 'a')
@@ -327,15 +327,12 @@ describe('AppShellTabBar', () => {
       )
     })
 
-    for (const count of [4, 5]) {
-      act(() => result.current.setActiveTab('a'))
-      await user.click(screen.getByRole('button', { name: 'Launchpad' }))
+    await user.click(screen.getByRole('button', { name: 'chat.add.topic.title' }))
 
-      expect(result.current.tabs).toHaveLength(count)
-      expect(result.current.tabs.slice(0, 3).map((tab) => tab.id)).toEqual(['home', 'a', 'b'])
-      expect(result.current.tabs.at(-1)?.url).toBe('/app/launchpad')
-      expect(result.current.activeTabId).toBe(result.current.tabs.at(-1)?.id)
-    }
+    await waitFor(() => expect(result.current.tabs).toHaveLength(4))
+    expect(result.current.tabs.slice(0, 3).map((tab) => tab.id)).toEqual(['home', 'a', 'b'])
+    expect(result.current.tabs.at(-1)?.url).toBe('/app/chat?topicId=new_topic')
+    expect(result.current.activeTabId).toBe(result.current.tabs.at(-1)?.id)
   })
 
   // Protect the persistent selected-tab indicator across selection and pointer closing.

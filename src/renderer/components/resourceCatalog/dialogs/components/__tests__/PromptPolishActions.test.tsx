@@ -142,19 +142,11 @@ beforeEach(() => {
 
 const POLISH_BUTTON = 'Polish prompt · GPT-4o'
 const GENERATE_BUTTON = 'Generate prompt · GPT-4o'
-const SETTINGS_BUTTON = 'Open default model settings'
-const SETTINGS_ACTION = {
-  label: SETTINGS_BUTTON,
-  onClick: expect.any(Function)
-}
-
 describe('PromptPolishActions', () => {
-  it('identifies the default model on the polish control and routes to model settings', () => {
+  it('identifies the default model on the polish control', () => {
     render(<Harness />)
 
     expect(screen.getByRole('button', { name: POLISH_BUTTON })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: SETTINGS_BUTTON }))
-    expect(mocks.openSettingsTab).toHaveBeenCalledWith('/settings/model')
   })
 
   it('surfaces a missing-model failure without starting a request and offers settings recovery', async () => {
@@ -166,15 +158,10 @@ describe('PromptPolishActions', () => {
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith({
         title: 'library.config.prompt.polish_failed_title',
-        description: 'Model does not exist',
-        action: SETTINGS_ACTION
+        description: 'Model does not exist'
       })
     )
     expect(mocks.fetchGenerate).not.toHaveBeenCalled()
-
-    const toast = mocks.toastError.mock.calls[0]?.[0] as { action: { onClick: () => void } }
-    toast.action.onClick()
-    expect(mocks.openSettingsTab).toHaveBeenCalledWith('/settings/model')
   })
 
   it('polishes and generates while the default model is still loading instead of reporting it missing', async () => {
@@ -315,8 +302,7 @@ describe('PromptPolishActions', () => {
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith({
         title: 'library.config.prompt.polish_failed_title',
-        description: 'No response',
-        action: SETTINGS_ACTION
+        description: 'No response'
       })
     )
     expect(screen.getByTestId('value')).toHaveTextContent('Original prompt')
@@ -331,8 +317,7 @@ describe('PromptPolishActions', () => {
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith({
         title: 'library.config.prompt.polish_failed_title',
-        description: 'model failed',
-        action: SETTINGS_ACTION
+        description: 'model failed'
       })
     )
     expect(mocks.loggerError).toHaveBeenCalledWith('Failed to polish prompt', expect.any(Error))
@@ -348,8 +333,7 @@ describe('PromptPolishActions', () => {
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith({
         title: 'library.config.prompt.generate_failed_title',
-        description: 'model failed',
-        action: SETTINGS_ACTION
+        description: 'model failed'
       })
     )
     expect(screen.getByTestId('value')).toBeEmptyDOMElement()

@@ -12,8 +12,7 @@ const values: ResourceCreateValues = {
   modelId: 'provider::model',
   description: 'Investigates a topic',
   prompt: 'Use cited sources',
-  knowledgeBaseIds: ['kb-1'],
-  skillIds: ['skill-1']
+  knowledgeBaseIds: ['kb-1']
 }
 
 describe('resource create DTO mapping', () => {
@@ -46,7 +45,6 @@ describe('resource create DTO mapping', () => {
       description: 'Investigates a topic',
       instructions: 'Use cited sources',
       knowledgeBaseIds: ['kb-1'],
-      skillIds: ['skill-1'],
       configuration: {
         avatar: '🤖',
         permission_mode: 'auto'
@@ -62,7 +60,6 @@ describe('resource create DTO mapping', () => {
       description: 'Investigates a topic',
       instructions: 'Use cited sources',
       knowledgeBaseIds: ['kb-1'],
-      skillIds: ['skill-1'],
       configuration: { avatar: '🤖', permission_mode: 'acceptEdits' }
     })
   })

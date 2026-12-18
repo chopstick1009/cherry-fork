@@ -30,8 +30,5 @@
     "bootstrap_completed": true,
     "builtin_role": "doctor",
     "env_vars": {}
-  },
-  "skills": [
-    "cherry-assistant-guide"
-  ]
+  }
 }

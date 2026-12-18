@@ -2,19 +2,16 @@
  * BuiltinAgentProvisioner
  *
  * Loads built-in agent definitions and initializes persona/memory files in
- * persistent agent data directories. Bundled skills stay in the read-only app
- * resources directory and are injected as a local Claude plugin.
+ * persistent agent data directories.
  */
 import fs from 'fs'
 import { createHash } from 'node:crypto'
 import path from 'path'
 
 import { loggerService } from '@logger'
-import { toAsarUnpackedPath } from '@main/utils/asar'
 
 import {
   type BuiltinAgentDefinition,
-  getBuiltinAgentPluginTemplateDirectory,
   getBuiltinAgentTemplateDirectory,
   loadBuiltinAgentDefinition
 } from './builtinAgentDefinition'
@@ -45,21 +42,6 @@ function sha256(buffer: Buffer): string {
   return createHash('sha256').update(buffer).digest('hex')
 }
 
-export function getBuiltinAgentPluginDirectory(builtinRole: string): string | undefined {
-  const templateDir = getBuiltinAgentPluginTemplateDirectory(builtinRole)
-  if (!templateDir) return undefined
-
-  // Claude Code runs out of process and cannot resolve Electron's virtual app.asar paths.
-  const pluginDirectory = toAsarUnpackedPath(path.join(templateDir, '.claude'))
-  const manifestPath = path.join(pluginDirectory, '.claude-plugin', 'plugin.json')
-  if (!fs.existsSync(manifestPath)) {
-    logger.error('Builtin agent plugin manifest not found', { builtinRole, manifestPath })
-    return undefined
-  }
-
-  return pluginDirectory
-}
-
 /**
  * Recursively copy files that do not already exist, creating target dirs as needed.
  */
@@ -81,8 +63,7 @@ export { loadBuiltinAgentDefinition } from './builtinAgentDefinition'
 /**
  * Initialize a built-in agent's persistent data directory.
  *
- * Session workspaces remain independent project directories and are never
- * modified by this function. Bundled skills are loaded from the app-owned plugin directory.
+ * Session workspaces remain independent project directories and are never modified by this function.
  *
  * @param agentDataPath - The agent's persistent identity and memory directory
  * @param builtinRole - The built-in role identifier

@@ -216,7 +216,7 @@ describe('installMiniAppFromFile', () => {
     // Android's model: optional starts on and is the user's to untick. Omitting the choice
     // grants all of them; an explicit list grants exactly that list; a leaf the package never
     // declared cannot be smuggled in through it.
-    const declare = { permissions: ['storage.get'], optionalPermissions: ['notification.show', 'storage.set'] }
+    const declare = { permissions: ['storage.get'], optionalPermissions: ['file.save', 'storage.set'] }
     const grantsOf = (id: string) =>
       dbh.db
         .select()
@@ -231,7 +231,7 @@ describe('installMiniAppFromFile', () => {
       await createStagingDir()
     )
     await installExtracted(all, await createStagingDir(), { source: 'file' })
-    expect(grantsOf('com.example.all')).toEqual(['notification.show', 'storage.get', 'storage.set'])
+    expect(grantsOf('com.example.all')).toEqual(['file.save', 'storage.get', 'storage.set'])
 
     const some = await extractMiniAppArchive(
       await makePackage({ id: 'com.example.some', ...declare }),

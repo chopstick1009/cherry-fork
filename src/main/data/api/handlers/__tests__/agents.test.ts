@@ -11,9 +11,7 @@ const {
   listAllTasksMock,
   getTaskDetailMock,
   listTasksMock,
-  getTaskMock,
-  listSkillsMock,
-  getSkillByIdMock
+  getTaskMock
 } = vi.hoisted(() => ({
   listAgentsMock: vi.fn(),
   getAgentMock: vi.fn(),
@@ -23,9 +21,7 @@ const {
   listAllTasksMock: vi.fn(),
   getTaskDetailMock: vi.fn(),
   listTasksMock: vi.fn(),
-  getTaskMock: vi.fn(),
-  listSkillsMock: vi.fn(),
-  getSkillByIdMock: vi.fn()
+  getTaskMock: vi.fn()
 }))
 
 vi.mock('@data/services/AgentService', () => ({
@@ -47,25 +43,15 @@ vi.mock('@data/services/AgentTaskService', () => ({
   }
 }))
 
-vi.mock('@data/services/AgentGlobalSkillService', () => ({
-  agentGlobalSkillService: {
-    list: listSkillsMock,
-    getById: getSkillByIdMock
-  }
-}))
-
 vi.mock('@data/services/AgentChannelService', () => ({ agentChannelService: {} }))
 
 import { agentHandlers } from '../agents'
-import { skillHandlers } from '../skills'
 
 const AGENT_ID = 'agent_1234567890_abcdefghi'
 const TASK_ID = 'task_1234567890_abcdefghi'
-const SKILL_ID = 'skill-abc-123'
 
 const mockAgent = { id: AGENT_ID, name: 'Test', type: 'claude-code', model: 'claude-3-5-sonnet' }
 const mockTask = { id: TASK_ID, agentId: AGENT_ID, name: 'Daily', prompt: 'Hello' }
-const mockSkill = { id: SKILL_ID, name: 'my-skill', isEnabled: true }
 
 describe('agentHandlers', () => {
   beforeEach(() => {
@@ -303,91 +289,6 @@ describe('agentHandlers', () => {
           params: { agentId: AGENT_ID, taskId: TASK_ID }
         })
       ).rejects.toMatchObject({ code: ErrorCode.NOT_FOUND })
-    })
-  })
-
-  // ── /skills ──────────────────────────────────────────────────────────────
-
-  describe('/skills', () => {
-    it('delegates GET to skillService.list and returns direct array', async () => {
-      listSkillsMock.mockReturnValueOnce([mockSkill])
-
-      const result = await skillHandlers['/skills'].GET({ query: {} })
-
-      expect(listSkillsMock).toHaveBeenCalledWith({})
-      expect(result).toEqual([mockSkill])
-    })
-
-    it('passes agentId to skillService.list when provided', async () => {
-      listSkillsMock.mockReturnValueOnce([mockSkill])
-
-      const result = await skillHandlers['/skills'].GET({ query: { agentId: AGENT_ID } })
-
-      expect(listSkillsMock).toHaveBeenCalledWith({ agentId: AGENT_ID })
-      expect(result).toEqual([mockSkill])
-    })
-
-    it('forwards search to skillService.list', async () => {
-      listSkillsMock.mockReturnValueOnce([mockSkill])
-
-      await skillHandlers['/skills'].GET({
-        query: { search: 'summary' }
-      })
-
-      expect(listSkillsMock).toHaveBeenCalledWith({ search: 'summary' })
-    })
-
-    it('rejects skill tag filters before calling the service', async () => {
-      await expect(
-        skillHandlers['/skills'].GET({
-          query: { tagIds: ['11111111-1111-4111-8111-111111111111'] }
-        } as never)
-      ).rejects.toMatchObject({
-        code: ErrorCode.VALIDATION_ERROR
-      })
-
-      expect(listSkillsMock).not.toHaveBeenCalled()
-    })
-
-    it('propagates notFound from /skills service when agentId does not exist', async () => {
-      listSkillsMock.mockImplementationOnce(() => {
-        throw { code: ErrorCode.NOT_FOUND }
-      })
-
-      await expect(skillHandlers['/skills'].GET({ query: { agentId: AGENT_ID } })).rejects.toMatchObject({
-        code: ErrorCode.NOT_FOUND
-      })
-
-      expect(listSkillsMock).toHaveBeenCalledWith({ agentId: AGENT_ID })
-    })
-
-    it('rejects invalid skill query fields', async () => {
-      await expect(skillHandlers['/skills'].GET({ query: { extra: 'nope' } } as never)).rejects.toMatchObject({
-        code: ErrorCode.VALIDATION_ERROR
-      })
-
-      expect(listSkillsMock).not.toHaveBeenCalled()
-    })
-  })
-
-  // ── /skills/:skillId ──────────────────────────────────────────────────────
-
-  describe('/skills/:skillId', () => {
-    it('delegates GET to skillService.getById', async () => {
-      getSkillByIdMock.mockReturnValueOnce(mockSkill)
-
-      const result = await skillHandlers['/skills/:skillId'].GET({ params: { skillId: SKILL_ID } })
-
-      expect(getSkillByIdMock).toHaveBeenCalledWith(SKILL_ID)
-      expect(result).toMatchObject({ id: SKILL_ID })
-    })
-
-    it('throws notFound when skill does not exist', async () => {
-      getSkillByIdMock.mockReturnValueOnce(null)
-
-      await expect(skillHandlers['/skills/:skillId'].GET({ params: { skillId: SKILL_ID } })).rejects.toMatchObject({
-        code: ErrorCode.NOT_FOUND
-      })
     })
   })
 })

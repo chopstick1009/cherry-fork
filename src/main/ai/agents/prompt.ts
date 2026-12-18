@@ -115,8 +115,8 @@ Rules:
  * whether the base should be the SDK preset or an explicit `system.md`, plus
  * separate stable Cherry-owned context. Runtime hooks load SOUL.md / USER.md /
  * FACT.md through {@link buildMemoriesSection}. Memory tool usage is supplied
- * by its MCP server instructions; other tool guidance ships lazily through
- * the default-enabled `cherry-tool-guide` builtin skill.
+ * by its MCP server instructions; other tool guidance is provided by the
+ * runtime's tool descriptions.
  *
  * Memory files layout:
  *   {agentData}/SOUL.md          — personality, tone, communication style; role fallback without a System Prompt

@@ -17,24 +17,18 @@ vi.mock('@main/utils/asar', () => ({
   toAsarUnpackedPath: mocks.toAsarUnpackedPath
 }))
 
-import { BUILTIN_AGENT_PLUGIN_NAME, loadBuiltinAgentDefaults } from '../builtinAgentDefinition'
-import {
-  getBuiltinAgentPluginDirectory,
-  loadBuiltinAgentDefinition,
-  provisionBuiltinAgent
-} from '../BuiltinAgentProvisioner'
+import { loadBuiltinAgentDefaults } from '../builtinAgentDefinition'
+import { loadBuiltinAgentDefinition, provisionBuiltinAgent } from '../BuiltinAgentProvisioner'
 
 const TEMPLATE_AGENT_JSON = JSON.stringify({
   name: { 'en-US': 'Cherry Assistant', 'zh-CN': 'Cherry Assistant CN' },
   instructions: { 'en-US': 'English instructions', 'zh-CN': 'Chinese instructions' },
-  configuration: { permission_mode: 'default' },
-  skills: ['cherry-assistant-guide']
+  configuration: { permission_mode: 'default' }
 })
 const SUPPORT_AGENT_JSON = JSON.stringify({
   name: { 'en-US': 'Cherry Support', 'zh-CN': 'Cherry Support CN' },
   instructions: { 'en-US': 'Support instructions', 'zh-CN': 'Chinese support instructions' },
-  configuration: { permission_mode: 'acceptEdits' },
-  skills: ['cherry-assistant-guide', 'faq-collector', 'cherry-studio-feedback', 'issue-reporter']
+  configuration: { permission_mode: 'acceptEdits' }
 })
 const RC5_STOCK_SOUL_PATH = fileURLToPath(new URL('./fixtures/cherry-assistant-rc5-soul.md', import.meta.url))
 const PR17870_INTERIM_STOCK_SOUL_PATH = fileURLToPath(
@@ -61,8 +55,6 @@ describe('BuiltinAgentProvisioner', () => {
     vi.spyOn(application, 'getPath').mockReturnValue(templateRoot)
     vi.mocked(app.getLocale).mockReturnValue('en-US')
 
-    writeFile(path.join(templateDir, '.claude', '.claude-plugin', 'plugin.json'), '{"name":"cherry-assistant-builtin"}')
-    writeFile(path.join(templateDir, '.claude', 'skills', 'cherry-assistant-guide', 'SKILL.md'), 'SKILL_V1')
     writeFile(path.join(templateDir, 'SOUL.md'), 'TEMPLATE_SOUL')
     writeFile(path.join(templateDir, 'USER.md'), 'TEMPLATE_USER')
     writeFile(path.join(templateDir, 'memory', 'FACT.md'), 'TEMPLATE_FACT')
@@ -98,26 +90,11 @@ describe('BuiltinAgentProvisioner', () => {
     })
   })
 
-  it('loads bundled skills from the app-owned plugin directory', () => {
-    expect(getBuiltinAgentPluginDirectory('assistant')).toBe(path.join(templateDir, '.claude'))
-
-    expect(loadBuiltinAgentDefinition('assistant')?.skills).toEqual(['cherry-assistant-guide'])
-  })
-
-  it('keeps the canonical bundled plugin name aligned with its manifest', () => {
-    const manifest = JSON.parse(
-      fs.readFileSync(path.join(templateDir, '.claude', '.claude-plugin', 'plugin.json'), 'utf-8')
-    )
-    expect(manifest.name).toBe(BUILTIN_AGENT_PLUGIN_NAME)
-  })
-
-  it('loads Cherry Support identity from its own package and plugins from Cherry Assistant', () => {
+  it('loads Cherry Support identity from its own package', () => {
     expect(loadBuiltinAgentDefinition('support')).toMatchObject({
       name: 'Cherry Support',
-      instructions: 'Support instructions',
-      skills: ['cherry-assistant-guide', 'faq-collector', 'cherry-studio-feedback', 'issue-reporter']
+      instructions: 'Support instructions'
     })
-    expect(getBuiltinAgentPluginDirectory('support')).toBe(path.join(templateDir, '.claude'))
   })
 
   it('builds creation defaults from the bundled Agent definition', () => {
@@ -148,8 +125,7 @@ describe('BuiltinAgentProvisioner', () => {
     expect(result).toEqual({
       name: 'Cherry Assistant',
       instructions: 'English instructions',
-      configuration: { permission_mode: 'default' },
-      skills: ['cherry-assistant-guide']
+      configuration: { permission_mode: 'default' }
     })
   })
 
@@ -212,7 +188,7 @@ describe('BuiltinAgentProvisioner', () => {
   })
 
   it('returns undefined for unknown builtin roles', async () => {
-    expect(await provisionBuiltinAgent(agentDataPath, 'skill-creator')).toBeUndefined()
+    expect(await provisionBuiltinAgent(agentDataPath, 'unknown-role')).toBeUndefined()
     expect(fs.existsSync(path.join(agentDataPath, '.claude'))).toBe(false)
   })
 

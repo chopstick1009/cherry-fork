@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { ChatConversationControls } from '../ChatConversationControls'
 
-vi.mock('@renderer/components/cherryCloud/CherryCloudModelSelector', () => ({
-  CherryCloudModelSelector: ({ trigger }: { trigger: React.ReactNode }) => trigger
+vi.mock('@renderer/components/ModelSelector', () => ({
+  getProviderDisplayName: (provider: { name?: string }) => provider?.name ?? '',
+  ModelSelector: ({ trigger }: { trigger?: React.ReactNode }) => trigger ?? null
 }))
 
 const renderControls = () =>

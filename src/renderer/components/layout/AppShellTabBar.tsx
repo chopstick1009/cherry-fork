@@ -1,4 +1,4 @@
-import { ArrowLeft, X } from 'lucide-react'
+import { ArrowLeft, Plus, X } from 'lucide-react'
 import {
   cloneElement,
   isValidElement,
@@ -13,13 +13,18 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { Button, Kbd, Tooltip } from '@cherrystudio/ui'
+import { cacheService } from '@data/CacheService'
+import { dataApiService } from '@data/DataApiService'
+import { loggerService } from '@logger'
 import { CommandContextMenu, type CommandContextMenuExtraItem } from '@renderer/components/command'
 import { OpenInNewWindowIcon } from '@renderer/components/icons/WindowIcons'
 import type { OpenTabOptions, Tab } from '@renderer/hooks/tab'
 import { useLeadingWindowControlsOverlay } from '@renderer/hooks/useLeadingWindowControlsOverlay'
 import useMacTransparentWindow from '@renderer/hooks/useMacTransparentWindow'
+import { toast } from '@renderer/services/toast'
 import { isMac, isWin } from '@renderer/utils/platform'
 import { cn } from '@renderer/utils/style'
+import { conversationRouteUrl } from '@shared/utils/conversationRoute'
 
 import { WindowControls } from '../WindowControls'
 import { ShellTabBarActions } from './ShellTabBarActions'
@@ -600,7 +605,8 @@ export const AppShellTabBar = ({
   reorderTabs,
   pinTab,
   unpinTab,
-  detachTab
+  detachTab,
+  openTab
 }: AppShellTabBarProps) => {
   const { t } = useTranslation()
   const isMacTransparentWindow = useMacTransparentWindow()
@@ -800,6 +806,22 @@ export const AppShellTabBar = ({
     },
     [handleTabClick]
   )
+
+  const handleOpenNewChat = useCallback(async () => {
+    if (!openTab) return
+    const assistantId = cacheService.getPersist('ui.chat.last_used_assistant_id')
+    try {
+      const topic = await dataApiService.post('/topics', { body: assistantId ? { assistantId } : {} })
+      openTab(conversationRouteUrl({ conversationType: 'assistant', conversationId: topic.id }), {
+        title: t('chat.add.topic.title'),
+        forceNew: true,
+        position: 'end'
+      })
+    } catch (error) {
+      loggerService.withContext('AppShellTabBar').error('Failed to open a new conversation', error as Error)
+      toast.error(t('common.error'))
+    }
+  }, [openTab, t])
 
   // ─── Tab dividers ───────────────────────────────────────────────────────────
 
@@ -1155,6 +1177,22 @@ export const AppShellTabBar = ({
               </TabRightClickMenu>
             )
           })}
+
+          {!isFocusedTab && openTab ? (
+            <Tooltip content={t('chat.add.topic.title')} placement="bottom" delay={800}>
+              <button
+                type="button"
+                data-new-conversation-button
+                aria-label={t('chat.add.topic.title')}
+                onClick={() => void handleOpenNewChat()}
+                className={cn(
+                  'sticky right-0 ml-0.5 flex h-7 w-7 shrink-0 appearance-none items-center justify-center rounded-[10px] border-0 bg-transparent p-0 text-muted-foreground shadow-none transition-colors [-webkit-app-region:no-drag] hover:text-sidebar-foreground',
+                  isMacTransparentWindow ? 'hover:bg-white/50 dark:hover:bg-white/8' : 'hover:bg-sidebar-accent'
+                )}>
+                <Plus size={14} />
+              </button>
+            </Tooltip>
+          ) : null}
         </div>
 
         {isFocusedTab ? (

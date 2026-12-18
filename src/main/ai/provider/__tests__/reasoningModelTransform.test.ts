@@ -7,7 +7,6 @@ import {
   createCherryIn,
   isOpenAIReasoningModelId
 } from '@cherrystudio/ai-sdk-provider'
-import { CHERRYAI_PROVIDER_ID } from '@shared/data/presets/cherryai'
 import { ENDPOINT_TYPE } from '@shared/data/types/model'
 
 import { makeModel } from '../../__tests__/fixtures/model'
@@ -318,9 +317,9 @@ describe('wire-body regression through real construction paths', () => {
     expect(body.max_tokens).toBeUndefined()
   })
 
-  it('CherryAI path (own providerSettings builder) rewrites max_tokens on the wire', async () => {
+  it('OpenAI-compatible provider rewrites max_tokens on the wire', async () => {
     const provider = makeProvider({
-      id: CHERRYAI_PROVIDER_ID,
+      id: 'custom-openai',
       defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
       endpointConfigs: {
         [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://cherryai.example.com' }

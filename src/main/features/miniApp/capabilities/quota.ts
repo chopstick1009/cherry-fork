@@ -210,10 +210,9 @@ export const networkHiddenBudget = new HiddenBudget('network.fetch', 10)
 /**
  * Both budgets, from the one place that sees a guest become visible or go away.
  *
- * `storage`, `file` and `notification` are deliberately absent: the first two cost the user
- * nothing and are already bounded by their quotas and write limiter — and saving state as
- * the user switches away is the most legitimate hidden behaviour there is — while telling
- * someone about something they are not looking at is what a notification is FOR.
+ * `storage` and `file` are deliberately absent: they cost the user nothing and are
+ * already bounded by their quotas and write limiter — and saving state as the user
+ * switches away is the most legitimate hidden behaviour there is.
  */
 export function resetHiddenBudgets(guestId: number): void {
   aiHiddenBudget.reset(guestId)

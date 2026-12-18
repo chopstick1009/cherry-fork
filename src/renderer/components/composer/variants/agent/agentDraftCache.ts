@@ -2,7 +2,6 @@ import { cacheService } from '@data/CacheService'
 import { isComposerClipboardTokenKind, isComposerInputTokenKind } from '@renderer/utils/composerTokenPolicy'
 import type { CacheAgentComposerDraft } from '@shared/data/cache/cacheValueTypes'
 import type { ConversationDraft } from '@shared/types/navigation'
-import type { LocalSkill } from '@shared/types/skill'
 
 import type { ComposerSerializedDraft, ComposerSerializedToken } from '../../tokens'
 
@@ -14,9 +13,7 @@ export const getAgentDraftCacheKey = (sessionId: string) => `agent.composer_draf
 
 export type AgentComposerDraftCache = CacheAgentComposerDraft
 
-export interface RestoredAgentComposerDraftCache extends AgentComposerDraftCache {
-  shouldValidateSkills: boolean
-}
+export type RestoredAgentComposerDraftCache = AgentComposerDraftCache
 
 interface AgentDraftCacheScope {
   workspaceKey: string
@@ -34,33 +31,6 @@ const EMPTY_DRAFT_CACHE: AgentComposerDraftCache = {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isLocalSkill(value: unknown): value is LocalSkill {
-  return (
-    isRecord(value) &&
-    typeof value.name === 'string' &&
-    typeof value.filename === 'string' &&
-    (value.description === undefined || typeof value.description === 'string')
-  )
-}
-
-function getSkillFilenameFromToken(token: ComposerSerializedToken): string {
-  return token.id.startsWith('skill:') ? token.id.slice('skill:'.length) : token.label
-}
-
-export function getSkillFromCachedToken(token: ComposerSerializedToken): LocalSkill {
-  if (isLocalSkill(token.payload)) return token.payload
-
-  return {
-    name: token.label,
-    ...(token.description && { description: token.description }),
-    filename: getSkillFilenameFromToken(token)
-  }
-}
-
-export function getCachedSkillTokens(tokens: readonly ComposerSerializedToken[]) {
-  return tokens.filter((token) => token.kind === 'skill')
 }
 
 export function getAgentDraftTokens(tokens: readonly ComposerSerializedToken[]) {
@@ -83,8 +53,7 @@ export function readAgentDraftCache(
     return {
       ...EMPTY_DRAFT_CACHE,
       workspaceKey: scope.workspaceKey,
-      agentId: scope.agentId,
-      shouldValidateSkills: false
+      agentId: scope.agentId
     }
   }
 
@@ -93,8 +62,7 @@ export function readAgentDraftCache(
     return {
       ...EMPTY_DRAFT_CACHE,
       workspaceKey: scope.workspaceKey,
-      agentId: scope.agentId,
-      shouldValidateSkills: false
+      agentId: scope.agentId
     }
   }
 
@@ -102,10 +70,6 @@ export function readAgentDraftCache(
     text: typeof cached.text === 'string' ? cached.text : '',
     tokens: Array.isArray(cached.tokens) ? cached.tokens : []
   })
-  const cachedWorkspaceKey = typeof cached.workspaceKey === 'string' ? cached.workspaceKey : ''
-  const workspaceMatches = cachedWorkspaceKey === '' || cachedWorkspaceKey === scope.workspaceKey
-  const shouldValidateSkills =
-    (cached.shouldValidateSkills === true || !workspaceMatches) && getCachedSkillTokens(draft.tokens).length > 0
 
   return {
     ...draft,
@@ -114,8 +78,7 @@ export function readAgentDraftCache(
       ? cached.knowledgeBaseIds.filter((id): id is string => typeof id === 'string')
       : [],
     workspaceKey: scope.workspaceKey,
-    agentId: scope.agentId,
-    shouldValidateSkills
+    agentId: scope.agentId
   }
 }
 
@@ -128,8 +91,7 @@ export function writeAgentDraftCache(cacheKey: AgentComposerDraftCacheKey, draft
       files: [...draft.files],
       knowledgeBaseIds: [...draft.knowledgeBaseIds],
       workspaceKey: draft.workspaceKey,
-      agentId: draft.agentId,
-      ...(draft.shouldValidateSkills && { shouldValidateSkills: true })
+      agentId: draft.agentId
     },
     DRAFT_CACHE_TTL
   )

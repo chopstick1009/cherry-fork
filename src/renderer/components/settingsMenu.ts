@@ -12,7 +12,6 @@ import {
   ScanText,
   Search,
   Settings2,
-  ToolCase,
   UserRound,
   Zap
 } from 'lucide-react'
@@ -45,12 +44,6 @@ export const BUILTIN_TOOLS_GROUP_KEY = 'settings.menuGroups.builtinTools'
 export const settingsMenu: readonly SettingsMenuEntry[] = [
   { route: '/settings/profile', titleKey: 'settings.profile.title', icon: createElement(UserRound) },
   { route: '/settings/provider', titleKey: 'settings.provider.title', icon: createElement(Package) },
-  { route: '/settings/model', titleKey: 'settings.model', icon: createElement(Package) },
-  {
-    route: '/settings/skills',
-    titleKey: 'settings.skills.title',
-    icon: createElement(ToolCase)
-  },
   {
     route: '/settings/prompts',
     titleKey: 'settings.prompts.title',

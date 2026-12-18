@@ -167,12 +167,11 @@ describe('bashOutcomeHook', () => {
       agentDataPath: '/data',
       builtinRole: undefined,
       mountedServers: new Set(),
-      pluginDirectories: new Map(),
       supportsImages: false
     })
-    // PreToolUse: [toolGuardHook, skillDependencyAdvisoryHook, rtkRewriteHook, steerHook].
+    // PreToolUse: [toolGuardHook, rtkRewriteHook].
     toolGuardHook = hooks!.PreToolUse![0].hooks[0]
-    rtkRewriteHook = hooks!.PreToolUse![0].hooks[2]
+    rtkRewriteHook = hooks!.PreToolUse![0].hooks[1]
     postToolBatchHooks = hooks!.PostToolBatch!.flatMap(({ hooks }) => hooks)
     // PostToolUse: [postToolTimingHook, bashOutcomeHook] — the outcome hook is the second entry.
     bashOutcomeHook = hooks!.PostToolUse![0].hooks[1]

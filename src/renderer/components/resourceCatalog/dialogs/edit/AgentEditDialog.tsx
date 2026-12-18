@@ -1,4 +1,4 @@
-import { ToolCase, Wrench } from 'lucide-react'
+import { Wrench } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, type UseFormReturn, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -30,14 +30,12 @@ import type { ModelSelectorFilter } from '@renderer/components/ModelSelector'
 import { PermissionModeSelect } from '@renderer/components/PermissionModeOption'
 import PromptEditorField from '@renderer/components/PromptEditorField'
 import { AgentLanguageField } from '@renderer/components/resourceCatalog/dialogs/components/AgentLanguageField'
-import { SkillCatalogPicker } from '@renderer/components/resourceCatalog/dialogs/skill'
 import { useAgentMutationsById } from '@renderer/hooks/resourceCatalog'
 import { useCloseBeforeAction } from '@renderer/hooks/useCloseBeforeAction'
 import { useExitPresence } from '@renderer/hooks/useExitPresence'
 import { useKnowledgeBases } from '@renderer/hooks/useKnowledgeBase'
 import { useModelById } from '@renderer/hooks/useModel'
 import { usePromptProcessor } from '@renderer/hooks/usePromptProcessor'
-import { useInstalledSkills, useReconcileSkillsOnOpen } from '@renderer/hooks/useSkills'
 import { openSettingsTab } from '@renderer/services/mainWindowNavigation'
 import { toast } from '@renderer/services/toast'
 import type { AgentDetail } from '@renderer/types/resourceCatalog'
@@ -58,7 +56,6 @@ import {
 } from '@shared/ai/agentHeartbeat'
 import { AGENT_RUNTIME_CAPABILITIES, type AgentRuntimeCapabilities } from '@shared/ai/agentRuntimeCapabilities'
 import { BROWSER_TOOL_GROUP } from '@shared/ai/browserTools'
-import { isSealedBuiltinAgentRole } from '@shared/ai/builtinAgent'
 import {
   CLAUDE_KNOWLEDGE_TOOL_NAMES,
   CLAUDE_TOOL_CATEGORIES,
@@ -70,7 +67,6 @@ import { LEGACY_DSH_TOOL_PREFIX } from '@shared/ai/retiredAgentRuntime'
 import type { UpdateAgentDto } from '@shared/data/api/schemas/agents'
 import type { AgentType } from '@shared/data/types/agent'
 import type { UniqueModelId } from '@shared/data/types/model'
-import type { InstalledSkill } from '@shared/types/skill'
 
 import { AgentAvatarPicker } from '../components/AgentAvatarPicker'
 import { type CatalogItem, CatalogToggleGrid } from '../components/CatalogPicker'
@@ -111,7 +107,6 @@ type AgentEditFormValues = {
   instructions: string
   mcps: string[]
   knowledgeBaseIds: string[]
-  skillIds: string[]
   disabledTools: string[]
   permissionMode: string
   envVarsText: string
@@ -122,15 +117,10 @@ type AgentEditFormValues = {
   languageCustom: string
 }
 
-type ToolTab = 'tools.builtin' | 'tools.knowledge' | 'tools.mcp' | 'tools.skills'
+type ToolTab = 'tools.builtin' | 'tools.knowledge' | 'tools.mcp'
 
 const logger = loggerService.withContext('AgentEditDialog')
 const DEFAULT_TOOL_TAB: ToolTab = 'tools.builtin'
-const SKILLS_SETTINGS_PATH = '/settings/skills'
-
-function openSkillsSettingsTab() {
-  openSettingsTab(SKILLS_SETTINGS_PATH)
-}
 
 const CATEGORY_LABEL_KEYS: Record<ClaudeToolCategory, string> = {
   file: 'library.config.agent.section.tools.category.file',
@@ -150,7 +140,7 @@ const CATEGORY_LABEL_FALLBACKS: Record<ClaudeToolCategory, string> = {
 }
 
 function isToolTab(value: string): value is ToolTab {
-  return value === 'tools.builtin' || value === 'tools.knowledge' || value === 'tools.mcp' || value === 'tools.skills'
+  return value === 'tools.builtin' || value === 'tools.knowledge' || value === 'tools.mcp'
 }
 
 function getLeafTabIds(tabs: EditDialogTab[]) {
@@ -169,7 +159,6 @@ function defaultValuesForAgent(resource: AgentDetail): AgentEditFormValues {
     instructions: form.instructions,
     mcps: [...form.mcps],
     knowledgeBaseIds: [...form.knowledgeBaseIds],
-    skillIds: [...form.skillIds],
     disabledTools: [...form.disabledTools],
     permissionMode: form.permissionMode,
     envVarsText: form.envVarsText,
@@ -202,7 +191,6 @@ function buildAgentFormState(baseline: AgentFormState, values: AgentEditFormValu
     instructions: values.instructions,
     mcps: [...values.mcps],
     knowledgeBaseIds: [...values.knowledgeBaseIds],
-    skillIds: [...values.skillIds],
     disabledTools: [...values.disabledTools],
     permissionMode: values.permissionMode,
     envVarsText: values.envVarsText,
@@ -234,7 +222,6 @@ function advanceAgentFormBaseline(
   if (hasOwn(payload, 'instructions')) next.instructions = submitted.instructions
   if (hasOwn(payload, 'mcps')) next.mcps = [...submitted.mcps]
   if (hasOwn(payload, 'knowledgeBaseIds')) next.knowledgeBaseIds = [...submitted.knowledgeBaseIds]
-  if (hasOwn(payload, 'skillUpdates')) next.skillIds = [...submitted.skillIds]
   if (hasOwn(payload, 'disabledTools')) next.disabledTools = [...submitted.disabledTools]
 
   const configuration = payload.configuration
@@ -261,7 +248,6 @@ function syncAgentFormState(form: UseFormReturn<AgentEditFormValues>, next: Agen
   form.setValue('smallModelId', next.smallModel, { shouldDirty: true })
   form.setValue('mcps', next.mcps, { shouldDirty: true })
   form.setValue('knowledgeBaseIds', next.knowledgeBaseIds, { shouldDirty: true })
-  form.setValue('skillIds', next.skillIds, { shouldDirty: true })
   form.setValue('disabledTools', next.disabledTools, { shouldDirty: true })
   form.setValue('permissionMode', next.permissionMode, { shouldDirty: true })
   form.setValue('heartbeatEnabled', next.heartbeatEnabled, { shouldDirty: true })
@@ -303,7 +289,6 @@ function AgentEditDialogContent({
 }: EditDialogBaseProps & { resource: AgentDetail; isModelDisabled?: ModelSelectorFilter }) {
   const { t } = useTranslation()
   const caps = AGENT_RUNTIME_CAPABILITIES[resource.type]
-  const sealedSkills = isSealedBuiltinAgentRole(resource.configuration?.builtin_role)
   const [activeTab, setActiveTab] = useState(initialTab ?? 'basic')
   const memoryPanelRef = useRef<AgentMemoryPanelHandle>(null)
   const [avatarSrc, setAvatarSrc] = useState(resource.avatarSrc)
@@ -312,7 +297,6 @@ function AgentEditDialogContent({
   const [formBaseline, setFormBaseline] = useState<AgentFormState>(() => buildInitialAgentFormState(resource))
   const formBaselineRef = useRef(formBaseline)
   const failedSaveKeyRef = useRef<string | null>(null)
-  const [baselineSkillAgentId, setBaselineSkillAgentId] = useState<string | null>(null)
   const defaultValues = useMemo(() => defaultValuesForAgent(resource), [resource])
   const form = useForm<AgentEditFormValues>({ defaultValues })
   const values = form.watch()
@@ -333,26 +317,6 @@ function AgentEditDialogContent({
   const { updateAgent } = useAgentMutationsById(resource.id)
   const { bases: knowledgeBases, isLoading: knowledgeBasesLoading } = useKnowledgeBases()
   const availableKnowledgeBaseIds = useMemo(() => new Set(knowledgeBases.map((base) => base.id)), [knowledgeBases])
-  const {
-    skills,
-    loading: skillsLoading,
-    refreshing: skillsRefreshing
-  } = useInstalledSkills(resource.id || undefined, {
-    enabled: open && Boolean(resource.id)
-  })
-  useReconcileSkillsOnOpen(open && activeTab === 'tools.skills')
-  const skillIdsFromQueryKey = useMemo(
-    () =>
-      skills
-        .filter((skill) => skill.isEnabled)
-        .map((skill) => skill.id)
-        .join('\0'),
-    [skills]
-  )
-  const skillIdsFromQuery = useMemo(
-    () => (skillIdsFromQueryKey ? skillIdsFromQueryKey.split('\0') : []),
-    [skillIdsFromQueryKey]
-  )
   const currentFormState = useMemo(() => buildAgentFormState(formBaseline, values), [formBaseline, values])
   const saveIntent = useMemo(() => {
     return diffAgentSaveIntent(currentFormState, formBaseline)
@@ -371,15 +335,12 @@ function AgentEditDialogContent({
           ...(caps.knowledgeBases
             ? [{ id: 'tools.knowledge' as const, label: t('library.config.dialogs.edit.knowledge_tab') }]
             : []),
-          ...(caps.mcp ? [{ id: 'tools.mcp' as const, label: t('library.config.agent.section.tools.tab.mcp') }] : []),
-          ...(caps.skills && !sealedSkills
-            ? [{ id: 'tools.skills' as const, label: t('library.config.agent.section.tools.tab.skills') }]
-            : [])
+          ...(caps.mcp ? [{ id: 'tools.mcp' as const, label: t('library.config.agent.section.tools.tab.mcp') }] : [])
         ]
       },
       { id: 'advanced', label: t('library.config.dialogs.edit.advanced_tab') }
     ],
-    [caps.knowledgeBases, caps.mcp, caps.skills, sealedSkills, t]
+    [caps.knowledgeBases, caps.mcp, t]
   )
   const leafTabIds = useMemo(() => new Set(getLeafTabIds(tabs)), [tabs])
 
@@ -395,61 +356,8 @@ function AgentEditDialogContent({
     setAvatarSrc(resource.avatarSrc)
     setModelLabels(modelLabelsForAgent(resource))
     replaceFormBaseline(buildInitialAgentFormState(resource))
-    setBaselineSkillAgentId(null)
     failedSaveKeyRef.current = null
   }, [defaultValues, form, initialTab, open, replaceFormBaseline, resource])
-
-  // Cached skill rows may render during revalidation, but the editable skill
-  // baseline must come from the authoritative projection so later toggles diff
-  // correctly.
-  useEffect(() => {
-    if (!open || skillsLoading || skillsRefreshing || baselineSkillAgentId === resource.id) return
-    replaceFormBaseline({ ...formBaselineRef.current, skillIds: [...skillIdsFromQuery] })
-    form.setValue('skillIds', skillIdsFromQuery, { shouldDirty: false })
-    setBaselineSkillAgentId(resource.id)
-  }, [
-    baselineSkillAgentId,
-    form,
-    open,
-    replaceFormBaseline,
-    resource.id,
-    skillIdsFromQuery,
-    skillsLoading,
-    skillsRefreshing
-  ])
-
-  useEffect(() => {
-    if (!open || skillsLoading || skillsRefreshing || baselineSkillAgentId !== resource.id) return
-
-    // A globally disabled skill is absent from the agent projection. If it is
-    // re-enabled after this dialog initialized, restore the still-persisted
-    // agent preference without overwriting local edits or hidden selections.
-    const baselineSkillIds = formBaselineRef.current.skillIds
-    const baselineSkillIdSet = new Set(baselineSkillIds)
-    const newlyVisibleEnabledIds = skillIdsFromQuery.filter((id) => !baselineSkillIdSet.has(id))
-    if (newlyVisibleEnabledIds.length === 0) return
-
-    replaceFormBaseline({
-      ...formBaselineRef.current,
-      skillIds: [...baselineSkillIds, ...newlyVisibleEnabledIds]
-    })
-    const currentSkillIds = form.getValues('skillIds')
-    const currentSkillIdSet = new Set(currentSkillIds)
-    form.setValue(
-      'skillIds',
-      [...currentSkillIds, ...newlyVisibleEnabledIds.filter((id) => !currentSkillIdSet.has(id))],
-      { shouldDirty: false }
-    )
-  }, [
-    baselineSkillAgentId,
-    form,
-    open,
-    replaceFormBaseline,
-    resource.id,
-    skillIdsFromQuery,
-    skillsLoading,
-    skillsRefreshing
-  ])
 
   useEffect(() => {
     if (!open || knowledgeBasesLoading) return
@@ -509,9 +417,8 @@ function AgentEditDialogContent({
       return
     }
 
-    // Commit only fields this request actually submitted. Baseline updates that
-    // landed while it was in flight (such as authoritative skill initialization)
-    // must survive so queued edits still diff against the persisted state.
+    // Commit only fields this request actually submitted. Baseline updates that landed while
+    // it was in flight must survive so queued edits still diff against the persisted state.
     replaceFormBaseline(advanceAgentFormBaseline(formBaselineRef.current, submittedFormState, pending.payload))
   }
 
@@ -624,13 +531,9 @@ function AgentEditDialogContent({
         {isToolTab(activeTab) ? (
           <TabsContent value={activeTab} forceMount className="m-0">
             <AgentToolsFields
-              agent={resource}
               form={form}
               activeToolTab={activeTab}
               portalContainer={dialogContentElement}
-              skills={skills}
-              skillsLoading={skillsLoading}
-              skillsReady={baselineSkillAgentId === resource.id}
               caps={caps}
             />
           </TabsContent>
@@ -1129,30 +1032,20 @@ function AgentPromptField({
 }
 
 function AgentToolsFields({
-  agent,
   form,
   activeToolTab,
   portalContainer,
-  skills,
-  skillsLoading,
-  skillsReady,
   caps
 }: {
-  agent: AgentDetail
   form: UseFormReturn<AgentEditFormValues>
   activeToolTab: ToolTab
   portalContainer: HTMLElement | null
-  skills: InstalledSkill[]
-  skillsLoading: boolean
-  skillsReady: boolean
   caps: AgentRuntimeCapabilities
 }) {
   const { t } = useTranslation()
   const disabledTools = form.watch('disabledTools')
   const mcps = form.watch('mcps')
   const knowledgeBaseIds = form.watch('knowledgeBaseIds')
-  const skillIds = form.watch('skillIds')
-  const canManageSkills = Boolean(agent.id)
   const [browserEnabled] = usePreference('app.browser.agent_control.enabled')
   const [computerUseEnabled] = usePreference('app.computer_use.agent_control.enabled')
 
@@ -1304,32 +1197,6 @@ function AgentToolsFields({
           onToggle={(id, enabled) => (enabled ? enableMCP(id) : disableMCP(id))}
           emptyLabel={t('library.config.agent.section.tools.no_mcp_bound')}
           portalContainer={portalContainer}
-        />
-      ) : null}
-      {activeToolTab === 'tools.skills' ? (
-        <SkillCatalogPicker
-          mode="edit"
-          skills={skills}
-          loading={skillsLoading}
-          selectedIds={skillIds}
-          disabled={!canManageSkills || !skillsReady}
-          onSelectedIdsChange={(ids) => form.setValue('skillIds', ids, { shouldDirty: true })}
-          emptyLabel={
-            canManageSkills
-              ? t('library.config.agent.section.tools.no_skills_enabled')
-              : t('library.config.agent.section.tools.skills_require_save')
-          }
-          portalContainer={portalContainer}
-          trailingItem={
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={openSkillsSettingsTab}
-              className="h-full min-h-11 w-full rounded-lg border border-border-subtle border-dashed px-2.5 py-1.5 font-normal text-muted-foreground text-sm shadow-none transition-colors hover:border-border-strong hover:bg-accent/50 hover:text-foreground">
-              <ToolCase size={14} strokeWidth={1.7} />
-              {t('agent.settings.skills.addMore')}
-            </Button>
-          }
         />
       ) : null}
     </div>

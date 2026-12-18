@@ -19,7 +19,6 @@ import { MIN_WINDOW_HEIGHT, SECOND_MIN_WINDOW_WIDTH } from '@shared/utils/window
 import Sidebar from '../app/Sidebar'
 import { createRecentRouteEntryFromTab, recordGlobalSearchRecentEntry } from '../GlobalSearch/globalSearchGroups'
 import GlobalSearchPopup from '../GlobalSearch/GlobalSearchPopup'
-import { NotificationCenterProvider } from '../NotificationCenter'
 import { ResourceViewSourceProvider } from '../ResourceViewSourceProvider'
 import { AppShellTabBar } from './AppShellTabBar'
 import { TabRouter } from './TabRouter'
@@ -27,11 +26,7 @@ import { TabRouter } from './TabRouter'
 // Routes whose pages stay usable below the global minimum window width.
 const isCompactMinWidthRoute = (url?: string): boolean => !!url && url.startsWith('/app/chat')
 
-export const AppShell = () => (
-  <NotificationCenterProvider>
-    <AppShellContent />
-  </NotificationCenterProvider>
-)
+export const AppShell = () => <AppShellContent />
 
 const AppShellContent = () => {
   const isMacTransparentWindow = useMacTransparentWindow()
@@ -264,10 +259,6 @@ const AppShellContent = () => {
       </div>
     </>
   )
-
-  useEffect(() => {
-    if (isSettingsTabActive) document.documentElement.style.setProperty('--notification-left', '6px')
-  }, [isSettingsTabActive])
 
   const contentColumn = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

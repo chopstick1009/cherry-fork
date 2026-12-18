@@ -63,15 +63,13 @@ export const MINI_APP_GUEST_LIMITS = {
    */
   chatContentChars: MINI_APP_MAX_INPUT_BYTES,
   callIdChars: 64,
-  notificationTitleChars: 64,
-  notificationBodyChars: 256,
   /** `cherry.clipboard.write({ text })` — plain text, the same 1 MB a storage value gets. */
   clipboardTextChars: 1024 * 1024
 } as const
 
 /**
  * EVERY variable-length public input is in the table above — design §6.0 froze the list.
- * Earlier versions covered the two obvious payloads and left `key`, `name`, `callId` and
- * the notification strings wide open, which is the same hole with a smaller headline.
+ * Earlier versions covered the two obvious payloads and left `key`, `name` and `callId`
+ * wide open, which is the same hole with a smaller headline.
  * Adding a public string or array without adding it here is not a complete change.
  */

@@ -45,25 +45,46 @@ vi.mock('@cherrystudio/provider-registry/node', () => {
 describe('PresetProviderSeeder.run — insert-only behavior', () => {
   const dbh = setupTestDatabase()
 
-  it('seeds only user-editable auth scaffolding; connection config stays registry-resolved', async () => {
+  it('seeds only the kept provider allowlist and leaves connection config to the registry', async () => {
     const seed = new PresetProviderSeeder()
     seed.run(dbh.db)
 
     const rows = await dbh.db.select().from(userProviderTable)
-    const azure = rows.find((r) => r.providerId === 'azure-openai')
-    const vertex = rows.find((r) => r.providerId === 'vertexai')
-    const bedrock = rows.find((r) => r.providerId === 'aws-bedrock')
+    expect(rows.map((r) => r.providerId).sort()).toEqual(['anthropic', 'openai'])
 
     // Delta rows: defaultChatEndpoint/endpointConfigs are NOT seeded — they
-    // resolve from the registry at read time (#17096). Only the
-    // user-editable auth shell is materialized.
-    expect(azure?.defaultChatEndpoint).toBeNull()
-    expect(azure?.endpointConfigs).toBeNull()
-    expect(azure?.authConfig).toEqual({ type: 'iam-azure', apiVersion: '' })
-    expect(vertex?.defaultChatEndpoint).toBeNull()
-    expect(vertex?.authConfig).toEqual({ type: 'iam-gcp', project: '', location: '' })
-    expect(bedrock?.defaultChatEndpoint).toBeNull()
-    expect(bedrock?.authConfig).toEqual({ type: 'iam-aws', region: '' })
+    // resolve from the registry at read time (#17096).
+    for (const row of rows) {
+      expect(row.endpointConfigs).toBeNull()
+      expect(row.defaultChatEndpoint).toBeNull()
+    }
+  })
+
+  it('removes untouched seed rows for providers outside the allowlist but keeps configured ones', async () => {
+    const key = generateOrderKeyBetween(null, null)
+    await dbh.db.insert(userProviderTable).values([
+      {
+        providerId: 'azure-openai',
+        presetProviderId: 'azure-openai',
+        name: 'Azure OpenAI',
+        orderKey: key,
+        authConfig: { type: 'iam-azure', apiVersion: '' }
+      },
+      {
+        providerId: 'vertexai',
+        presetProviderId: 'vertexai',
+        name: 'Vertex AI',
+        orderKey: key,
+        authConfig: { type: 'iam-gcp', project: 'p', location: 'l' }
+      }
+    ])
+
+    const seed = new PresetProviderSeeder()
+    seed.run(dbh.db)
+
+    const rows = await dbh.db.select().from(userProviderTable)
+    expect(rows.map((r) => r.providerId)).not.toContain('azure-openai')
+    expect(rows.map((r) => r.providerId)).toContain('vertexai')
   })
 
   it('should NOT re-insert openai when it already exists in DB', async () => {

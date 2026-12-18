@@ -17,7 +17,7 @@ export function isDeletionProtectedBuiltinAgentRole(role: unknown): boolean {
   return role === BUILTIN_AGENT_ROLE.DOCTOR
 }
 
-/** Agents whose runtime ignores user-installed skills and only loads the skills bundled with them. */
+/** Agents whose runtime is sealed from the user's environment and workspace plugins. */
 export function isSealedBuiltinAgentRole(role: unknown): boolean {
   return role === BUILTIN_AGENT_ROLE.SUPPORT || role === BUILTIN_AGENT_ROLE.DOCTOR
 }

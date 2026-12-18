@@ -190,7 +190,7 @@ export type AgentRuntimeEvent =
   | { type: 'api-retry'; retry: AgentSessionApiRetryInfo }
   | { type: 'context-usage'; result: OperationResult<ThreadContextUsage> }
   /** The SDK pushed a fresh slash-command catalog mid-session (`system / commands_changed`) — e.g.
-   *  skills discovered as the agent works in a subdirectory. `supportedCommands()` is captured at
+   *  commands discovered as the agent works in a subdirectory. `supportedCommands()` is captured at
    *  init and never reflects this, so the host REPLACES its cached list from `commands`. */
   | { type: 'supported-commands'; commands: AgentSessionSlashCommand[] }
   /** Live background work after a membership change. REPLACE semantics — the payload is the full set. */

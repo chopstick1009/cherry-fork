@@ -34,7 +34,6 @@ vi.mock('../../capabilities/file', () => ({
 }))
 const aiChat = vi.fn()
 vi.mock('../../capabilities/ai', () => ({ aiCapability: { chat: aiChat, getCapabilities: vi.fn() } }))
-vi.mock('../../capabilities/notification', () => ({ notificationCapability: { show: vi.fn() } }))
 
 const { handleBridgeRequest, publicErrorOf } = await import('../bridge')
 const { MiniAppQuiescingError } = await import('../MiniAppRuntimeService')

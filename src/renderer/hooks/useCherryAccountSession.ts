@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ipcApi } from '@renderer/ipc'
+import { ipcApi, useIpcOn } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import { getCherryCloudSignInErrorMessage } from '@renderer/utils/cherryCloudSignIn'
-
-import { useCherryCloudReceipt } from './useCherryCloudReceipt'
+import type { CherryCloudStatus } from '@shared/ipc/schemas/cherryCloud'
 
 type CherryCloudStatusLoadState = 'error' | 'loading' | 'ready'
 
@@ -13,35 +12,60 @@ type CherryCloudSessionAction = 'cancel' | 'login' | 'revoke'
 
 export function useCherryAccountSession(enabled = true) {
   const { t } = useTranslation()
-  const { receipt, error, reload: reloadReceipt } = useCherryCloudReceipt(enabled)
-  const status = receipt?.status ?? null
-  const loadState: CherryCloudStatusLoadState = status ? 'ready' : error ? 'error' : 'loading'
+  const [status, setStatus] = useState<CherryCloudStatus | null>(null)
+  const [error, setError] = useState<unknown>(null)
   const [pendingAction, setPendingAction] = useState<CherryCloudSessionAction | null>(null)
-  const requestRef = useRef(0)
+  const readRef = useRef(0)
+  const actionRef = useRef(0)
+  const revisionRef = useRef(-1)
+
+  // A status event is newer than any read that started before it, regardless of response order.
+  const applyStatus = useCallback((next: CherryCloudStatus) => {
+    if (next.revision < revisionRef.current) return
+    revisionRef.current = next.revision
+    setStatus(next)
+    setError(null)
+  }, [])
 
   const reload = useCallback(async () => {
-    await reloadReceipt().catch(() => {})
-  }, [reloadReceipt])
+    if (!enabled) return
+    const requestId = ++readRef.current
+    try {
+      const next = await ipcApi.request('cherry_cloud.status.get')
+      if (requestId === readRef.current) applyStatus(next)
+    } catch (reason) {
+      if (requestId === readRef.current) setError(reason)
+    }
+  }, [applyStatus, enabled])
+
+  useEffect(() => {
+    void reload()
+  }, [reload])
 
   useEffect(() => {
     return () => {
-      requestRef.current += 1
+      readRef.current += 1
+      actionRef.current += 1
     }
   }, [enabled])
 
+  useIpcOn('cherry_cloud.status_changed', (next) => {
+    if (enabled) applyStatus(next)
+  })
+
   const runAction = useCallback(
     async (action: CherryCloudSessionAction) => {
-      const requestId = ++requestRef.current
+      const actionId = ++actionRef.current
       setPendingAction(action)
       try {
         if (action === 'login') await ipcApi.request('cherry_cloud.login.start')
         else await ipcApi.request(action === 'cancel' ? 'cherry_cloud.login.cancel' : 'cherry_cloud.session.revoke')
-        if (requestId === requestRef.current) await reloadReceipt()
-      } catch (error) {
-        if (requestId !== requestRef.current) return
+        if (actionId === actionRef.current) await reload()
+      } catch (reason) {
+        if (actionId !== actionRef.current) return
         toast.error(
           action === 'login'
-            ? getCherryCloudSignInErrorMessage(error, t)
+            ? getCherryCloudSignInErrorMessage(reason, t)
             : t(
                 action === 'revoke'
                   ? 'settings.provider.cherry_cloud.logout_failed'
@@ -49,10 +73,10 @@ export function useCherryAccountSession(enabled = true) {
               )
         )
       } finally {
-        if (requestId === requestRef.current) setPendingAction(null)
+        if (actionId === actionRef.current) setPendingAction(null)
       }
     },
-    [reloadReceipt, t]
+    [reload, t]
   )
 
   const login = useCallback(() => runAction('login'), [runAction])
@@ -61,7 +85,7 @@ export function useCherryAccountSession(enabled = true) {
 
   return {
     status,
-    loadState,
+    loadState: (status ? 'ready' : error ? 'error' : 'loading') as CherryCloudStatusLoadState,
     reload,
     login,
     cancelLogin,

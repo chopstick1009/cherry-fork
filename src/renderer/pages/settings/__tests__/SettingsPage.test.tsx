@@ -163,11 +163,10 @@ describe('SettingsPage', () => {
     expect(navigateMock).toHaveBeenCalledWith({ to: '/settings/device-connections' })
   })
 
-  it('opens skills and exposes built-in tool settings', () => {
+  it('no longer exposes a skills settings destination and keeps built-in tools grouped', () => {
     render(<SettingsPage />)
 
-    fireEvent.click(screen.getByRole('button', { name: '技能' }))
-    expect(navigateMock).toHaveBeenCalledWith({ to: '/settings/skills' })
+    expect(screen.queryByRole('button', { name: '技能' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '内置工具' })).toBeInTheDocument()
   })
 

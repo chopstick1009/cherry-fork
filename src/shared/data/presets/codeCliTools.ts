@@ -4,8 +4,6 @@ import { CodeCli } from '@shared/types/codeCli'
 export interface CodeCliToolPreset {
   id: CodeCli
   executable: string
-  skillFolderName: string
-  skillNamespace: `code-cli:${CodeCli}`
   packageName: string
   install: 'registry' | 'npm' | 'pipx' | 'aqua' | 'github'
   miseTool: string
@@ -29,7 +27,7 @@ export interface CodeCliToolPreset {
   requiredPeer?: { host: string; peer: string }
 }
 
-type CodeCliToolDefinition = Omit<CodeCliToolPreset, 'miseTool' | 'skillNamespace'> & {
+type CodeCliToolDefinition = Omit<CodeCliToolPreset, 'miseTool'> & {
   /** pipx extras required to install this tool's built-in capabilities. */
   pipxExtras?: readonly string[]
 }
@@ -40,7 +38,6 @@ function defineCodeCliTool({ pipxExtras, ...definition }: CodeCliToolDefinition)
   const extras = definition.install === 'pipx' && pipxExtras?.length ? pipxExtras.join(',') : ''
   return Object.freeze({
     ...definition,
-    skillNamespace: `code-cli:${definition.id}` as const,
     miseTool: extras ? `${packageTool}[extras=${extras}]` : packageTool
   })
 }
@@ -53,42 +50,36 @@ export const CODE_CLI_TOOL_PRESETS = Object.freeze([
   defineCodeCliTool({
     id: CodeCli.CLAUDE_CODE,
     executable: 'claude',
-    skillFolderName: 'code-mate-claude-code',
     packageName: '@anthropic-ai/claude-code',
     install: 'registry'
   }),
   defineCodeCliTool({
     id: CodeCli.OPENAI_CODEX,
     executable: 'codex',
-    skillFolderName: 'code-mate-codex',
     packageName: '@openai/codex',
     install: 'registry'
   }),
   defineCodeCliTool({
     id: CodeCli.OPEN_CODE,
     executable: 'opencode',
-    skillFolderName: 'code-mate-opencode',
     packageName: 'opencode-ai',
     install: 'registry'
   }),
   defineCodeCliTool({
     id: CodeCli.ANTIGRAVITY_CLI,
     executable: 'agy',
-    skillFolderName: 'code-mate-antigravity',
     packageName: 'google-antigravity/antigravity-cli',
     install: 'aqua'
   }),
   defineCodeCliTool({
     id: CodeCli.OPENCLAW,
     executable: 'openclaw',
-    skillFolderName: 'code-mate-openclaw',
     packageName: 'openclaw',
     install: 'npm'
   }),
   defineCodeCliTool({
     id: CodeCli.DEEPSEEK_HARNESS,
     executable: 'dsh',
-    skillFolderName: 'code-mate-deepseek-harness',
     packageName: '@deepseek-ai/dsh',
     install: 'npm',
     misePrerelease: true,
@@ -101,14 +92,12 @@ export const CODE_CLI_TOOL_PRESETS = Object.freeze([
   defineCodeCliTool({
     id: CodeCli.GEMINI_CLI,
     executable: 'gemini',
-    skillFolderName: 'code-mate-gemini',
     packageName: '@google/gemini-cli',
     install: 'npm'
   }),
   defineCodeCliTool({
     id: CodeCli.QWEN_CODE,
     executable: 'qwen',
-    skillFolderName: 'code-mate-qwen-code',
     packageName: 'QwenLM/qwen-code',
     install: 'github',
     // Qwen Code 1.0 ships as a GitHub release artifact only — the npm package
@@ -121,35 +110,30 @@ export const CODE_CLI_TOOL_PRESETS = Object.freeze([
   defineCodeCliTool({
     id: CodeCli.KIMI_CODE,
     executable: 'kimi',
-    skillFolderName: 'code-mate-kimi-code',
     packageName: '@moonshot-ai/kimi-code',
     install: 'npm'
   }),
   defineCodeCliTool({
     id: CodeCli.QODER_CLI,
     executable: 'qoderclicn',
-    skillFolderName: 'code-mate-qoder',
     packageName: '@qodercn-ai/qoderclicn',
     install: 'npm'
   }),
   defineCodeCliTool({
     id: CodeCli.GITHUB_COPILOT_CLI,
     executable: 'copilot',
-    skillFolderName: 'code-mate-github-copilot',
     packageName: '@github/copilot',
     install: 'npm'
   }),
   defineCodeCliTool({
     id: CodeCli.PI,
     executable: 'pi',
-    skillFolderName: 'code-mate-pi',
     packageName: '@earendil-works/pi-coding-agent',
     install: 'npm'
   }),
   defineCodeCliTool({
     id: CodeCli.HERMES,
     executable: 'hermes',
-    skillFolderName: 'code-mate-hermes',
     packageName: 'hermes-agent',
     install: 'pipx',
     pipxExtras: ['web']
@@ -157,7 +141,6 @@ export const CODE_CLI_TOOL_PRESETS = Object.freeze([
   defineCodeCliTool({
     id: CodeCli.MINIMAX_CODE,
     executable: 'mcode',
-    skillFolderName: 'code-mate-minimax-code',
     packageName: '@minimax-ai/code',
     install: 'npm',
     // The optional better-sqlite3 dependency builds from source via lifecycle scripts.

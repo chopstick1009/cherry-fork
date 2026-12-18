@@ -1,7 +1,7 @@
 /**
  * Central registry of legacy Electron IPC channel names. Command IPC has largely moved to
  * IpcApi (`ipcApi.request`); what remains here is the data/IpcApi transport infrastructure
- * plus channels not yet migrated — v1-only backup / nutstore / copilot, the file module,
+ * plus channels not yet migrated — v1-only backup / copilot, the file module,
  * and a handful of micro-domains.
  */
 export enum IpcChannel {
@@ -23,11 +23,6 @@ export enum IpcChannel {
   Copilot_GetToken = 'copilot:get-token',
   Copilot_Logout = 'copilot:logout',
   Copilot_GetUser = 'copilot:get-user',
-
-  // nutstore
-  Nutstore_GetSsoUrl = 'nutstore:get-sso-url',
-  Nutstore_DecryptToken = 'nutstore:decrypt-token',
-  Nutstore_GetDirectoryContents = 'nutstore:get-directory-contents',
 
   //aes
   Aes_Decrypt = 'aes:decrypt',
@@ -73,20 +68,10 @@ export enum IpcChannel {
   // backup
   Backup_Backup = 'backup:backup',
   Backup_Restore = 'backup:restore',
-  Backup_BackupToWebdav = 'backup:backupToWebdav',
-  Backup_RestoreFromWebdav = 'backup:restoreFromWebdav',
-  Backup_ListWebdavFiles = 'backup:listWebdavFiles',
-  Backup_CheckConnection = 'backup:checkConnection',
-  Backup_CreateDirectory = 'backup:createDirectory',
-  Backup_DeleteWebdavFile = 'backup:deleteWebdavFile',
   Backup_BackupToLocalDir = 'backup:backupToLocalDir',
   Backup_RestoreFromLocalBackup = 'backup:restoreFromLocalBackup',
   Backup_ListLocalBackupFiles = 'backup:listLocalBackupFiles',
   Backup_DeleteLocalBackupFile = 'backup:deleteLocalBackupFile',
-  Backup_BackupToS3 = 'backup:backupToS3',
-  Backup_RestoreFromS3 = 'backup:restoreFromS3',
-  Backup_ListS3Files = 'backup:listS3Files',
-  Backup_DeleteS3File = 'backup:deleteS3File',
 
   // system
   System_GetHostname = 'system:getHostname',

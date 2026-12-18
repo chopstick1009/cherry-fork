@@ -60,68 +60,6 @@ export const entries: SettingsSearchEntry[] = [
     groupKey: 'settings.data.local.title'
   },
   {
-    anchorId: 'webdav-host',
-    titleKey: 'settings.data.webdav.host.label',
-    panel: 'webdav',
-    groupKey: 'settings.data.webdav.title',
-    aliases: ['webdav']
-  },
-  {
-    anchorId: 'webdav-user',
-    titleKey: 'settings.data.webdav.user',
-    panel: 'webdav',
-    groupKey: 'settings.data.webdav.title'
-  },
-  {
-    anchorId: 'webdav-password',
-    titleKey: 'settings.data.webdav.password',
-    panel: 'webdav',
-    groupKey: 'settings.data.webdav.title'
-  },
-  {
-    anchorId: 'webdav-path',
-    titleKey: 'settings.data.webdav.path.label',
-    panel: 'webdav',
-    groupKey: 'settings.data.webdav.title'
-  },
-  {
-    anchorId: 's3-endpoint',
-    titleKey: 'settings.data.s3.endpoint.label',
-    panel: 's3',
-    groupKey: 'settings.data.s3.title.label',
-    aliases: ['s3']
-  },
-  {
-    anchorId: 's3-bucket',
-    titleKey: 'settings.data.s3.bucket.label',
-    panel: 's3',
-    groupKey: 'settings.data.s3.title.label'
-  },
-  {
-    anchorId: 's3-region',
-    titleKey: 'settings.data.s3.region.label',
-    panel: 's3',
-    groupKey: 'settings.data.s3.title.label'
-  },
-  {
-    anchorId: 's3-access-key',
-    titleKey: 'settings.data.s3.accessKeyId.label',
-    panel: 's3',
-    groupKey: 'settings.data.s3.title.label'
-  },
-  {
-    anchorId: 's3-auto-sync',
-    titleKey: 'settings.data.s3.autoSync.label',
-    panel: 's3',
-    groupKey: 'settings.data.s3.title.label'
-  },
-  {
-    anchorId: 's3-max-backups',
-    titleKey: 'settings.data.s3.maxBackups.label',
-    panel: 's3',
-    groupKey: 'settings.data.s3.title.label'
-  },
-  {
     anchorId: 'import-chatgpt',
     titleKey: 'settings.data.import_settings.chatgpt',
     panel: 'import_settings',

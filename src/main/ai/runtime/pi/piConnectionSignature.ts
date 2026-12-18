@@ -6,7 +6,6 @@ import { agentSessionService } from '@data/services/AgentSessionService'
 import { mcpServerService } from '@data/services/McpServerService'
 import { modelService } from '@data/services/ModelService'
 import { providerService } from '@data/services/ProviderService'
-import { resolveAutomationAccess } from '@main/ai/agents/builtin/builtinAgentCapabilities'
 import { buildMcpInstructionsContext } from '@main/ai/mcp/serverInstructions'
 import {
   type McpServerSnapshotMap,
@@ -14,8 +13,6 @@ import {
   resolveAgentNotificationContext,
   resolveLinkedNotifyChannel
 } from '@main/ai/runtime/agentMcpServers'
-import { isAutomationSkillAvailable } from '@main/ai/skills/automationSkills'
-import { skillService } from '@main/ai/skills/SkillService'
 import { getEffectiveAgentLanguage } from '@main/ai/utils/agentLanguage'
 import { resolveKnowledgeBaseScope } from '@main/ai/utils/knowledgeScope'
 import type { AgentEntity } from '@shared/data/api/schemas/agents'
@@ -41,7 +38,6 @@ export interface PiConnectionSnapshot {
   session: AgentSessionEntity
   provider: Provider
   model: Model
-  additionalSkillPaths: readonly string[]
   mcpServerSnapshots: McpServerSnapshotMap
   linkedChannel: NotifyChannel | null
   effectiveLanguage: string | null
@@ -82,17 +78,7 @@ export async function capturePiConnectionSnapshot(
   const parsed = parseUniqueModelId(modelId)
   const provider = providerService.getByProviderId(parsed.providerId)
   const model = modelService.getByKey(parsed.providerId, parsed.modelId)
-  const [skills, workspaceSkillPaths] = await Promise.all([
-    skillService.list({ agentId: agent.id }),
-    skillService.listLocalSkillPaths(session.workspace.path)
-  ])
   const linkedChannel = resolveLinkedNotifyChannel(sessionId, agent.id)
-  const access = resolveAutomationAccess(agent, {
-    channelLinked: linkedChannel !== null,
-    browserEnabled: application.get('PreferenceService').get('app.browser.agent_control.enabled'),
-    computerUseEnabled: application.get('PreferenceService').get('app.computer_use.agent_control.enabled')
-  })
-  const enabledSkills = skills.filter((skill) => skill.isEnabled && isAutomationSkillAvailable(skill, access))
   const mcpServerSnapshots = new Map<string, ReturnType<typeof mcpServerService.findByIdOrName>>()
   const mcpServers = (agent.mcps ?? []).map((idOrName) => {
     const server = mcpServerService.findByIdOrName(idOrName)
@@ -122,8 +108,6 @@ export async function capturePiConnectionSnapshot(
           provider,
           model,
           apiKeys,
-          enabledSkills,
-          workspaceSkillPaths,
           mcpServers,
           mcpTools,
           mcpInstructions,
@@ -147,10 +131,6 @@ export async function capturePiConnectionSnapshot(
     model,
     effectiveLanguage,
     mcpInstructions,
-    additionalSkillPaths: [
-      ...enabledSkills.map((skill) => skillService.getSkillDirectory(skill.folderName)),
-      ...workspaceSkillPaths
-    ],
     mcpServerSnapshots,
     linkedChannel,
     signature

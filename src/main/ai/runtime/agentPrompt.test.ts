@@ -1,4 +1,3 @@
-import '@data/services/AgentGlobalSkillService'
 import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'

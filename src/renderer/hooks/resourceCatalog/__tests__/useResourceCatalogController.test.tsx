@@ -158,8 +158,7 @@ const createValues = {
   knowledgeBaseIds: ['kb-1'],
   modelId: 'provider:model' as UniqueModelId,
   name: 'New resource',
-  prompt: 'Stay focused',
-  skillIds: ['skill-1']
+  prompt: 'Stay focused'
 }
 
 const assistantResource = {
@@ -172,36 +171,6 @@ const assistantResource = {
   updatedAt: '2024-01-01T00:00:00.000Z',
   raw: { id: 'assistant-to-duplicate', name: 'Assistant to duplicate', groupId: null }
 } as unknown as ResourceItem
-
-function createSkillResource(id: string, folderName: string, source: string): Extract<ResourceItem, { type: 'skill' }> {
-  return {
-    id,
-    type: 'skill',
-    name: folderName,
-    description: '',
-    avatar: 'S',
-    createdAt: '2024-01-01T00:00:00.000Z',
-    updatedAt: '2024-01-01T00:00:00.000Z',
-    raw: {
-      id,
-      name: folderName,
-      description: null,
-      folderName,
-      source,
-      sourceUrl: null,
-      namespace: null,
-      author: null,
-      version: null,
-      sourceTags: [],
-      contentHash: 'hash',
-      isGlobalEnabled: true,
-      mirrorEnabled: true,
-      isEnabled: false,
-      createdAt: '2024-01-01T00:00:00.000Z',
-      updatedAt: '2024-01-01T00:00:00.000Z'
-    }
-  }
-}
 
 describe('useResourceCatalogController', () => {
   beforeEach(() => {
@@ -501,7 +470,6 @@ describe('useResourceCatalogController', () => {
       model: createValues.modelId,
       name: createValues.name,
       planModel: createValues.modelId,
-      skillIds: createValues.skillIds,
       smallModel: createValues.modelId,
       type: 'claude-code'
     })
@@ -519,43 +487,6 @@ describe('useResourceCatalogController', () => {
 
     expect(toast.error).toHaveBeenCalledWith('duplicate failed')
     expect(controllerMocks.refetch).not.toHaveBeenCalled()
-  })
-
-  it('opens and launches a Skill through the shared callbacks', async () => {
-    const skill = createSkillResource('skill-1', 'writer', 'local')
-    const onOpenSkill = vi.fn()
-    const onLaunchSkill = vi.fn().mockResolvedValue(undefined)
-    const { result } = renderHook(() => useResourceCatalogController('skill', { onOpenSkill, onLaunchSkill }))
-
-    act(() => result.current.gridProps.onEdit(skill))
-    act(() => result.current.gridProps.onLaunchSkill?.(skill))
-
-    expect(onOpenSkill).toHaveBeenCalledExactlyOnceWith(skill.raw)
-    expect(onLaunchSkill).toHaveBeenCalledExactlyOnceWith(skill.raw)
-  })
-
-  it('launches only the exact builtin skill-creator from the unfiltered catalog', () => {
-    const localImpostor = createSkillResource('local-creator', 'skill-creator', 'local')
-    const builtinCreator = createSkillResource('builtin-creator', 'skill-creator', 'builtin')
-    controllerMocks.resourceLibraryState.allResources = [localImpostor, builtinCreator]
-    controllerMocks.resourceLibraryState.resources = []
-    const onLaunchSkill = vi.fn().mockResolvedValue(undefined)
-    const { result } = renderHook(() => useResourceCatalogController('skill', { onLaunchSkill }))
-
-    act(() => result.current.gridProps.onCreateSkillWithAgent?.())
-
-    expect(onLaunchSkill).toHaveBeenCalledExactlyOnceWith(builtinCreator.raw)
-  })
-
-  it('does not create a session when the builtin skill-creator is unavailable', () => {
-    controllerMocks.resourceLibraryState.allResources = [createSkillResource('local-creator', 'skill-creator', 'local')]
-    const onLaunchSkill = vi.fn().mockResolvedValue(undefined)
-    const { result } = renderHook(() => useResourceCatalogController('skill', { onLaunchSkill }))
-
-    act(() => result.current.gridProps.onCreateSkillWithAgent?.())
-
-    expect(onLaunchSkill).not.toHaveBeenCalled()
-    expect(toast.error).toHaveBeenCalledWith('settings.skills.creatorUnavailable')
   })
 
   it('reports assistant export failures without throwing', async () => {

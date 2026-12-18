@@ -7,11 +7,7 @@ import { loggerService } from '@logger'
 import { DeleteConversationOwnerConfirmDialog } from '@renderer/components/chat/DeleteConversationOwnerConfirmDialog'
 import { dataApiService } from '@renderer/data/DataApiService'
 import { useInvalidateCache, useMutation } from '@renderer/data/hooks/useDataApi'
-import {
-  useAssistantMutationsById,
-  usePromptMutationsById,
-  useSkillMutationsById
-} from '@renderer/hooks/resourceCatalog'
+import { useAssistantMutationsById, usePromptMutationsById } from '@renderer/hooks/resourceCatalog'
 import { useCloseConversationTabs } from '@renderer/hooks/tab'
 import { useExitPresence } from '@renderer/hooks/useExitPresence'
 import { ipcApi } from '@renderer/ipc'
@@ -30,8 +26,8 @@ interface Props {
 
 /**
  * Delete confirmation for library resources. Dispatches the destructive
- * action by `resource.type` — assistants and agents go through their
- * domain owner, while skills retain their IPC-backed uninstall behavior.
+ * action by `resource.type` — assistants and agents go through their domain
+ * owner.
  */
 export const ResourceDeleteConfirmDialog: FC<Props> = ({ resource, onClose }) => {
   const { value: retainedResource } = useExitPresence(resource)
@@ -53,7 +49,6 @@ const DeleteDialogBody: FC<{ resource: ResourceItem; open: boolean; onClose: () 
 }) => {
   if (resource.type === 'assistant') return <AssistantDeleteDialog resource={resource} open={open} onClose={onClose} />
   if (resource.type === 'agent') return <AgentDeleteDialog resource={resource} open={open} onClose={onClose} />
-  if (resource.type === 'skill') return <SkillDeleteDialog resource={resource} open={open} onClose={onClose} />
   return <PromptDeleteDialog resource={resource} open={open} onClose={onClose} />
 }
 
@@ -193,30 +188,20 @@ const AgentDeleteDialog: FC<{
   return <ConversationOwnerDeleteDialogContent resource={resource} open={open} onClose={onClose} onDelete={onDelete} />
 }
 
-const SkillDeleteDialog: FC<{
-  resource: Extract<ResourceItem, { type: 'skill' }>
-  open: boolean
-  onClose: () => void
-}> = ({ resource, open, onClose }) => {
-  const { uninstallSkill } = useSkillMutationsById(resource.id)
-  return <DeleteDialogContent resource={resource} open={open} onClose={onClose} onDelete={uninstallSkill} />
-}
-
 const PromptDeleteDialog: FC<{
   resource: Extract<ResourceItem, { type: 'prompt' }>
   open: boolean
   onClose: () => void
 }> = ({ resource, open, onClose }) => {
   const { deletePrompt } = usePromptMutationsById(resource.id)
-  return <DeleteDialogContent resource={resource} open={open} onClose={onClose} onDelete={deletePrompt} />
+  return <DeleteDialogContent open={open} onClose={onClose} onDelete={deletePrompt} />
 }
 
 const DeleteDialogContent: FC<{
-  resource: Extract<ResourceItem, { type: 'skill' | 'prompt' }>
   onClose: () => void
   onDelete: () => Promise<void>
   open: boolean
-}> = ({ resource, open, onClose, onDelete }) => {
+}> = ({ open, onClose, onDelete }) => {
   const { t } = useTranslation()
   const [pending, setPending] = useState(false)
 
@@ -232,9 +217,9 @@ const DeleteDialogContent: FC<{
     }
   }, [onDelete, t])
 
-  const title = t(resource.type === 'skill' ? 'library.delete.skill.title' : 'settings.prompts.delete')
-  const description = t(resource.type === 'skill' ? 'library.delete.skill.content' : 'settings.prompts.deleteConfirm')
-  const confirmText = t(resource.type === 'skill' ? 'library.action.uninstall' : 'common.delete')
+  const title = t('settings.prompts.delete')
+  const description = t('settings.prompts.deleteConfirm')
+  const confirmText = t('common.delete')
 
   return (
     <ConfirmDialog

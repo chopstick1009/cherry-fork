@@ -23,18 +23,14 @@ import { Route as SettingsDeviceConnectionsRouteImport } from './routes/settings
 import { Route as SettingsFileProcessingRouteImport } from './routes/settings/file-processing'
 import { Route as SettingsGeneralRouteImport } from './routes/settings/general'
 import { Route as SettingsLocalModelsRouteImport } from './routes/settings/local-models'
-import { Route as SettingsModelRouteImport } from './routes/settings/model'
 import { Route as SettingsOcrRouteImport } from './routes/settings/ocr'
 import { Route as SettingsProfileRouteImport } from './routes/settings/profile'
 import { Route as SettingsPromptsRouteImport } from './routes/settings/prompts'
 import { Route as SettingsProviderRouteImport } from './routes/settings/provider'
 import { Route as SettingsSearchRouteImport } from './routes/settings/search'
 import { Route as SettingsShortcutRouteImport } from './routes/settings/shortcut'
-import { Route as SettingsSkillsRouteImport } from './routes/settings/skills'
 import { Route as SettingsUsageRouteImport } from './routes/settings/usage'
 import { Route as SettingsWebsearchRouteImport } from './routes/settings/websearch'
-import { Route as SettingsSkillsIndexRouteImport } from './routes/settings/skills.index'
-import { Route as SettingsSkillsSkillIdRouteImport } from './routes/settings/skills.$skillId'
 
 const AppRoute = AppRouteImport.update({
   id: '/app',
@@ -107,11 +103,6 @@ const SettingsLocalModelsRoute = SettingsLocalModelsRouteImport.update({
   path: '/local-models',
   getParentRoute: () => SettingsRoute,
 } as any)
-const SettingsModelRoute = SettingsModelRouteImport.update({
-  id: '/model',
-  path: '/model',
-  getParentRoute: () => SettingsRoute,
-} as any)
 const SettingsOcrRoute = SettingsOcrRouteImport.update({
   id: '/ocr',
   path: '/ocr',
@@ -142,11 +133,6 @@ const SettingsShortcutRoute = SettingsShortcutRouteImport.update({
   path: '/shortcut',
   getParentRoute: () => SettingsRoute,
 } as any)
-const SettingsSkillsRoute = SettingsSkillsRouteImport.update({
-  id: '/skills',
-  path: '/skills',
-  getParentRoute: () => SettingsRoute,
-} as any)
 const SettingsUsageRoute = SettingsUsageRouteImport.update({
   id: '/usage',
   path: '/usage',
@@ -156,16 +142,6 @@ const SettingsWebsearchRoute = SettingsWebsearchRouteImport.update({
   id: '/websearch',
   path: '/websearch',
   getParentRoute: () => SettingsRoute,
-} as any)
-const SettingsSkillsIndexRoute = SettingsSkillsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => SettingsSkillsRoute,
-} as any)
-const SettingsSkillsSkillIdRoute = SettingsSkillsSkillIdRouteImport.update({
-  id: '/$skillId',
-  path: '/$skillId',
-  getParentRoute: () => SettingsSkillsRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -182,19 +158,15 @@ export interface FileRoutesByFullPath {
   '/settings/file-processing': typeof SettingsFileProcessingRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/local-models': typeof SettingsLocalModelsRoute
-  '/settings/model': typeof SettingsModelRoute
   '/settings/ocr': typeof SettingsOcrRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/settings/prompts': typeof SettingsPromptsRoute
   '/settings/provider': typeof SettingsProviderRoute
   '/settings/search': typeof SettingsSearchRoute
   '/settings/shortcut': typeof SettingsShortcutRoute
-  '/settings/skills': typeof SettingsSkillsRouteWithChildren
   '/settings/usage': typeof SettingsUsageRoute
   '/settings/websearch': typeof SettingsWebsearchRoute
   '/settings/': typeof SettingsIndexRoute
-  '/settings/skills/$skillId': typeof SettingsSkillsSkillIdRoute
-  '/settings/skills/': typeof SettingsSkillsIndexRoute
 }
 export interface FileRoutesByTo {
   '/app': typeof AppRouteWithChildren
@@ -209,7 +181,6 @@ export interface FileRoutesByTo {
   '/settings/file-processing': typeof SettingsFileProcessingRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/local-models': typeof SettingsLocalModelsRoute
-  '/settings/model': typeof SettingsModelRoute
   '/settings/ocr': typeof SettingsOcrRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/settings/prompts': typeof SettingsPromptsRoute
@@ -219,8 +190,6 @@ export interface FileRoutesByTo {
   '/settings/usage': typeof SettingsUsageRoute
   '/settings/websearch': typeof SettingsWebsearchRoute
   '/settings': typeof SettingsIndexRoute
-  '/settings/skills/$skillId': typeof SettingsSkillsSkillIdRoute
-  '/settings/skills': typeof SettingsSkillsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -237,19 +206,15 @@ export interface FileRoutesById {
   '/settings/file-processing': typeof SettingsFileProcessingRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/local-models': typeof SettingsLocalModelsRoute
-  '/settings/model': typeof SettingsModelRoute
   '/settings/ocr': typeof SettingsOcrRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/settings/prompts': typeof SettingsPromptsRoute
   '/settings/provider': typeof SettingsProviderRoute
   '/settings/search': typeof SettingsSearchRoute
   '/settings/shortcut': typeof SettingsShortcutRoute
-  '/settings/skills': typeof SettingsSkillsRouteWithChildren
   '/settings/usage': typeof SettingsUsageRoute
   '/settings/websearch': typeof SettingsWebsearchRoute
   '/settings/': typeof SettingsIndexRoute
-  '/settings/skills/$skillId': typeof SettingsSkillsSkillIdRoute
-  '/settings/skills/': typeof SettingsSkillsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -267,19 +232,15 @@ export interface FileRouteTypes {
     | '/settings/file-processing'
     | '/settings/general'
     | '/settings/local-models'
-    | '/settings/model'
     | '/settings/ocr'
     | '/settings/profile'
     | '/settings/prompts'
     | '/settings/provider'
     | '/settings/search'
     | '/settings/shortcut'
-    | '/settings/skills'
     | '/settings/usage'
     | '/settings/websearch'
     | '/settings/'
-    | '/settings/skills/$skillId'
-    | '/settings/skills/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/app'
@@ -294,7 +255,6 @@ export interface FileRouteTypes {
     | '/settings/file-processing'
     | '/settings/general'
     | '/settings/local-models'
-    | '/settings/model'
     | '/settings/ocr'
     | '/settings/profile'
     | '/settings/prompts'
@@ -304,8 +264,6 @@ export interface FileRouteTypes {
     | '/settings/usage'
     | '/settings/websearch'
     | '/settings'
-    | '/settings/skills/$skillId'
-    | '/settings/skills'
   id:
     | '__root__'
     | '/app'
@@ -321,19 +279,15 @@ export interface FileRouteTypes {
     | '/settings/file-processing'
     | '/settings/general'
     | '/settings/local-models'
-    | '/settings/model'
     | '/settings/ocr'
     | '/settings/profile'
     | '/settings/prompts'
     | '/settings/provider'
     | '/settings/search'
     | '/settings/shortcut'
-    | '/settings/skills'
     | '/settings/usage'
     | '/settings/websearch'
     | '/settings/'
-    | '/settings/skills/$skillId'
-    | '/settings/skills/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -441,13 +395,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsLocalModelsRouteImport
       parentRoute: typeof SettingsRoute
     }
-    '/settings/model': {
-      id: '/settings/model'
-      path: '/model'
-      fullPath: '/settings/model'
-      preLoaderRoute: typeof SettingsModelRouteImport
-      parentRoute: typeof SettingsRoute
-    }
     '/settings/ocr': {
       id: '/settings/ocr'
       path: '/ocr'
@@ -490,13 +437,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsShortcutRouteImport
       parentRoute: typeof SettingsRoute
     }
-    '/settings/skills': {
-      id: '/settings/skills'
-      path: '/skills'
-      fullPath: '/settings/skills'
-      preLoaderRoute: typeof SettingsSkillsRouteImport
-      parentRoute: typeof SettingsRoute
-    }
     '/settings/usage': {
       id: '/settings/usage'
       path: '/usage'
@@ -511,20 +451,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsWebsearchRouteImport
       parentRoute: typeof SettingsRoute
     }
-    '/settings/skills/': {
-      id: '/settings/skills/'
-      path: '/'
-      fullPath: '/settings/skills/'
-      preLoaderRoute: typeof SettingsSkillsIndexRouteImport
-      parentRoute: typeof SettingsSkillsRoute
-    }
-    '/settings/skills/$skillId': {
-      id: '/settings/skills/$skillId'
-      path: '/$skillId'
-      fullPath: '/settings/skills/$skillId'
-      preLoaderRoute: typeof SettingsSkillsSkillIdRouteImport
-      parentRoute: typeof SettingsSkillsRoute
-    }
   }
 }
 
@@ -538,20 +464,6 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
-interface SettingsSkillsRouteChildren {
-  SettingsSkillsSkillIdRoute: typeof SettingsSkillsSkillIdRoute
-  SettingsSkillsIndexRoute: typeof SettingsSkillsIndexRoute
-}
-
-const SettingsSkillsRouteChildren: SettingsSkillsRouteChildren = {
-  SettingsSkillsSkillIdRoute: SettingsSkillsSkillIdRoute,
-  SettingsSkillsIndexRoute: SettingsSkillsIndexRoute,
-}
-
-const SettingsSkillsRouteWithChildren = SettingsSkillsRoute._addFileChildren(
-  SettingsSkillsRouteChildren,
-)
-
 interface SettingsRouteChildren {
   SettingsApiGatewayRoute: typeof SettingsApiGatewayRoute
   SettingsAppearanceRoute: typeof SettingsAppearanceRoute
@@ -563,14 +475,12 @@ interface SettingsRouteChildren {
   SettingsFileProcessingRoute: typeof SettingsFileProcessingRoute
   SettingsGeneralRoute: typeof SettingsGeneralRoute
   SettingsLocalModelsRoute: typeof SettingsLocalModelsRoute
-  SettingsModelRoute: typeof SettingsModelRoute
   SettingsOcrRoute: typeof SettingsOcrRoute
   SettingsProfileRoute: typeof SettingsProfileRoute
   SettingsPromptsRoute: typeof SettingsPromptsRoute
   SettingsProviderRoute: typeof SettingsProviderRoute
   SettingsSearchRoute: typeof SettingsSearchRoute
   SettingsShortcutRoute: typeof SettingsShortcutRoute
-  SettingsSkillsRoute: typeof SettingsSkillsRouteWithChildren
   SettingsUsageRoute: typeof SettingsUsageRoute
   SettingsWebsearchRoute: typeof SettingsWebsearchRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
@@ -587,14 +497,12 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsFileProcessingRoute: SettingsFileProcessingRoute,
   SettingsGeneralRoute: SettingsGeneralRoute,
   SettingsLocalModelsRoute: SettingsLocalModelsRoute,
-  SettingsModelRoute: SettingsModelRoute,
   SettingsOcrRoute: SettingsOcrRoute,
   SettingsProfileRoute: SettingsProfileRoute,
   SettingsPromptsRoute: SettingsPromptsRoute,
   SettingsProviderRoute: SettingsProviderRoute,
   SettingsSearchRoute: SettingsSearchRoute,
   SettingsShortcutRoute: SettingsShortcutRoute,
-  SettingsSkillsRoute: SettingsSkillsRouteWithChildren,
   SettingsUsageRoute: SettingsUsageRoute,
   SettingsWebsearchRoute: SettingsWebsearchRoute,
   SettingsIndexRoute: SettingsIndexRoute,

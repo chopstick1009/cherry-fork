@@ -2,13 +2,10 @@ import { arrayMove } from '@dnd-kit/helpers'
 import { CircleOff, LoaderCircle, Settings, WifiOff } from 'lucide-react'
 import type { ReactElement, Ref } from 'react'
 import {
-  lazy,
   startTransition,
-  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
-  useId,
   useMemo,
   useOptimistic,
   useRef,
@@ -20,16 +17,12 @@ import { Button, Popover, PopoverContent, PopoverTrigger, Tooltip } from '@cherr
 import { usePersistCache } from '@data/hooks/useCache'
 import { usePreference } from '@data/hooks/usePreference'
 import useAvatar from '@renderer/hooks/useAvatar'
-import { useCherryCloudSubscribeReminder } from '@renderer/hooks/useCherryCloudPlans'
 import { useSidebarShortcuts } from '@renderer/hooks/useSidebarShortcuts'
-import { trackSubscriptionEntryView } from '@renderer/services/cherryCloudSubscriptionAnalytics'
 import { openSettingsTab } from '@renderer/services/mainWindowNavigation'
 import { toast } from '@renderer/services/toast'
 import { isMac } from '@renderer/utils/platform'
 
-import { HelpMenu } from '../layout/HelpMenu'
 import { AppUpdateButton } from '../layout/ShellTabBarActions'
-import { useNotificationCenter } from '../NotificationCenter'
 import {
   getSidebarDisplayWidth,
   getSidebarLayout,
@@ -47,8 +40,6 @@ import {
   useSidebarShortcutActivation,
   useSidebarShortcutRegistry
 } from './sidebarShortcuts'
-
-const FeedbackDialog = lazy(() => import('../feedback/FeedbackDialog'))
 
 function applyEntryOrder(entries: ResolvedSidebarEntry[], orderedKeys: readonly string[]): ResolvedSidebarEntry[] {
   const byKey = new Map(entries.map((entry) => [entry.key, entry]))
@@ -70,8 +61,6 @@ export default function Sidebar({
   isFullscreen?: boolean
 }) {
   const { t } = useTranslation()
-  const notificationCenter = useNotificationCenter()
-  const unreadDescriptionId = useId()
   const showUserInFooter = isMac && !isFullscreen
   const [userName] = usePreference('app.user.name')
   const { shortcuts, remove, reorder } = useSidebarShortcuts()
@@ -82,22 +71,15 @@ export default function Sidebar({
 
   const [sidebarWidth, setSidebarWidth] = usePersistCache('ui.sidebar.width')
   const [previewSidebarWidth, setPreviewSidebarWidth] = useState<number | null>(null)
-  const [feedbackDialogMounted, setFeedbackDialogMounted] = useState(false)
-  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const userMenuOpenedByPointerRef = useRef(false)
-  const openingNotificationsRef = useRef(false)
   const [hoverVisible, setHoverVisible] = useState(false)
   const activeSidebarWidth = previewSidebarWidth ?? sidebarWidth
   const layout = getSidebarLayout(activeSidebarWidth)
 
   useLayoutEffect(() => {
     document.documentElement.style.setProperty('--sidebar-width', `${getSidebarDisplayWidth(activeSidebarWidth)}px`)
-    document.documentElement.style.setProperty(
-      '--notification-left',
-      layout === 'hidden' ? '0px' : `${getSidebarDisplayWidth(activeSidebarWidth)}px`
-    )
-  }, [activeSidebarWidth, layout])
+  }, [activeSidebarWidth])
 
   useEffect(() => {
     if (previewSidebarWidth !== null) return
@@ -113,10 +95,6 @@ export default function Sidebar({
   }, [layout])
 
   const avatar = useAvatar()
-  const showSubscribeDot = useCherryCloudSubscribeReminder()
-  useEffect(() => {
-    if (showSubscribeDot) trackSubscriptionEntryView('avatar_dot')
-  }, [showSubscribeDot])
   const handleUserMenuOpenChange = useCallback(
     (open: boolean) => {
       setUserMenuOpen(open)
@@ -139,36 +117,21 @@ export default function Sidebar({
     () => ({
       name: userName || t('chat.user', { defaultValue: t('export.user', { defaultValue: 'User' }) }),
       avatar: avatar || undefined,
-      indicator:
-        notificationCenter?.hasUnread || showSubscribeDot ? (
-          <span className="pointer-events-none absolute right-0.5 top-0.5 size-1.5 rounded-full bg-destructive">
-            <span id={unreadDescriptionId} className="sr-only" aria-hidden="true">
-              {[
-                notificationCenter?.hasUnread && t('notification.center.unread'),
-                showSubscribeDot && t('settings.subscription.go_to_subscribe')
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          </span>
-        ) : undefined,
       onClick: handleUserMenuToggle
     }),
-    [avatar, handleUserMenuToggle, notificationCenter?.hasUnread, showSubscribeDot, unreadDescriptionId, t, userName]
+    [avatar, handleUserMenuToggle, t, userName]
   )
   const renderSidebarUserTrigger = useCallback(
     (trigger: ReactElement) => (
       <PopoverTrigger
         asChild
         className="relative"
-        data-notification-anchor="left"
-        aria-describedby={notificationCenter?.hasUnread || showSubscribeDot ? unreadDescriptionId : undefined}
         onPointerDown={() => (userMenuOpenedByPointerRef.current = true)}
         onKeyDown={() => (userMenuOpenedByPointerRef.current = false)}>
         {trigger}
       </PopoverTrigger>
     ),
-    [notificationCenter?.hasUnread, showSubscribeDot, unreadDescriptionId]
+    []
   )
   const renderUserMenu = () =>
     userMenuOpen ? (
@@ -181,20 +144,8 @@ export default function Sidebar({
         onOpenAutoFocus={(event) => {
           if (userMenuOpenedByPointerRef.current) event.preventDefault()
         }}
-        onCloseAutoFocus={(event) => {
-          if (openingNotificationsRef.current) {
-            event.preventDefault()
-            openingNotificationsRef.current = false
-          }
-        }}
         onClick={(event) => event.stopPropagation()}>
-        <UserAccountPanel
-          onRequestClose={() => handleUserMenuOpenChange(false)}
-          onNotificationsOpen={() => {
-            openingNotificationsRef.current = true
-          }}>
-          <HelpMenu onFeedbackClick={handleOpenFeedback} onRequestClose={() => handleUserMenuOpenChange(false)} />
-        </UserAccountPanel>
+        <UserAccountPanel onRequestClose={() => handleUserMenuOpenChange(false)} />
       </PopoverContent>
     ) : null
 
@@ -285,11 +236,6 @@ export default function Sidebar({
     [entries, reorder, setOptimisticEntryOrder, shortcuts]
   )
 
-  const handleOpenFeedback = useCallback(() => {
-    setFeedbackDialogMounted(true)
-    setFeedbackOpen(true)
-  }, [])
-
   const sidebarProps = {
     isFullscreen,
     entries,
@@ -350,11 +296,6 @@ export default function Sidebar({
           {renderUserMenu()}
         </Popover>
       )}
-      {feedbackDialogMounted ? (
-        <Suspense fallback={null}>
-          <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
-        </Suspense>
-      ) : null}
     </div>
   )
 }

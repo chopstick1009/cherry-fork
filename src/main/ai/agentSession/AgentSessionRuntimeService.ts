@@ -1150,10 +1150,9 @@ export class AgentSessionRuntimeService extends BaseService {
    * runs in {@link ensureConnection}: agent edits apply to live/idle connections without waiting for
    * the next message. The connection's `reconcile` re-derives the desired config itself, so no
    * per-field knowledge lives here: safe tool-policy changes, permission mode included, hot-apply
-   * even mid-turn, and spawn-frozen changes (model, workspace, skills, sub-models, MCP definitions,
-   * …) report 'rebuild'. Inputs that change WITHOUT an agent-updated event
-   * (in-session skill toggles, MCP definition edits, workspace switches) have no push at all and are
-   * covered by the pull.
+   * even mid-turn, and spawn-frozen changes (model, workspace, sub-models, MCP definitions, …)
+   * report 'rebuild'. Inputs that change WITHOUT an agent-updated event (MCP definition edits,
+   * workspace switches) have no push at all and are covered by the pull.
    */
   private async handleAgentUpdated(agentId: string, updates: UpdateAgentDto, agent: AgentEntity): Promise<void> {
     const modelEdited = Object.prototype.hasOwnProperty.call(updates, 'model')

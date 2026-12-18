@@ -22,7 +22,6 @@ import { aiCapability } from '../capabilities/ai'
 import { clipboardCapability } from '../capabilities/clipboard'
 import { fileCapability } from '../capabilities/file'
 import { networkCapability } from '../capabilities/network'
-import { notificationCapability } from '../capabilities/notification'
 import { QuotaExceededError, RateLimitedError } from '../capabilities/quota'
 import { storageCapability } from '../capabilities/storage'
 import { InvalidArgumentError, MiniAppUnavailableError } from '../errors'
@@ -107,8 +106,6 @@ const ROUTES: Record<MiniAppMethod, Handler> = {
   'file.delete': (appId, params) => fileCapability.delete(appId, params),
   'file.usage': (appId) => fileCapability.usage(appId),
   'file.export': (appId, params, _emit, senderId) => fileCapability.export(appId, params, senderId),
-
-  'notification.show': (appId, params) => notificationCapability.show(appId, params),
 
   'clipboard.read': (appId, _params, _emit, senderId) => clipboardCapability.read(appId, senderId),
   'clipboard.write': (appId, params, _emit, senderId) => clipboardCapability.write(appId, params, senderId),

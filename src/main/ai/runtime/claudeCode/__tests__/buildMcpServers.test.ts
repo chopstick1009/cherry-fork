@@ -156,7 +156,7 @@ function makeSession(path: string, type: 'user' | 'system' = 'user'): AgentSessi
   } as unknown as AgentSessionEntity
 }
 
-const WITHOUT_HOST_TOOLS: ReadonlySet<string> = new Set(['cherry-tools', 'agent-memory', 'skills', 'mcp-manager'])
+const WITHOUT_HOST_TOOLS: ReadonlySet<string> = new Set(['cherry-tools', 'agent-memory', 'mcp-manager'])
 const WITH_HOST_TOOLS: ReadonlySet<string> = new Set([...WITHOUT_HOST_TOOLS, 'assistant', 'assistant-files'])
 
 describe('resolveMountedMcpServers', () => {
@@ -175,9 +175,6 @@ describe('adjustAllowedToolsForMcp', () => {
     // per-call approval via canUseTool. A bare wildcard would silently re-include it.
     expect(allowed).not.toContain('mcp__cherry-tools__kb_manage')
     expect(allowed).not.toContain('mcp__cherry-tools__*')
-    // read-only skill search is auto-approved; the mutating install_skill stays on per-call approval.
-
-    expect(allowed).not.toContain('mcp__skills__install_skill')
     // install_mcp_server can launch an arbitrary local command — never pre-approved.
     expect(allowed).not.toContain('mcp__mcp-manager__install_mcp_server')
   })
@@ -231,7 +228,7 @@ describe('buildMcpServers', () => {
   it('serves memory tools and instructions when mounted', async () => {
     const agentDataDirectory = resolvePath('/data/Agents/agent-1')
     const result = buildMcpServers(session, agent, WITHOUT_HOST_TOOLS, undefined, undefined, agentDataDirectory)
-    expect(Object.keys(result ?? {})).toEqual(expect.arrayContaining(['cherry-tools', 'agent-memory', 'skills']))
+    expect(Object.keys(result ?? {})).toEqual(expect.arrayContaining(['cherry-tools', 'agent-memory']))
     const { instance } = result!['agent-memory'] as McpSdkServerConfigWithInstance
     const client = await connectMcpTestClient(instance)
     expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(['memory'])

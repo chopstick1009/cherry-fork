@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({
   handlers: new Map<string, (payload: unknown) => void>(),
   ipcRequest: vi.fn(),
   loggerError: vi.fn(),
-  notificationSend: vi.fn(),
   popupConfirm: vi.fn(),
   popupInfo: vi.fn(),
   toastSuccess: vi.fn(),
@@ -43,20 +42,12 @@ vi.mock('@renderer/ipc', () => ({
   }
 }))
 
-vi.mock('@renderer/services/notification', () => ({
-  notificationService: { send: mocks.notificationSend }
-}))
-
 vi.mock('@renderer/services/popup', () => ({
   popup: { confirm: mocks.popupConfirm, info: mocks.popupInfo }
 }))
 
 vi.mock('@renderer/services/toast', () => ({
   toast: { success: mocks.toastSuccess }
-}))
-
-vi.mock('@renderer/utils/uuid', () => ({
-  uuid: () => 'notification-id'
 }))
 
 vi.mock('react-i18next', () => ({
@@ -104,13 +95,12 @@ describe('useAppUpdateHandler', () => {
     mocks.ipcRequest.mockResolvedValue(undefined)
   })
 
-  it('updates download state without duplicating the main-owned version notification', () => {
+  it('updates download state from available and progress events', () => {
     renderHook(() => useAppUpdateHandler())
 
     emit('app.updater.available', releaseInfo)
     emit('app.updater.download_progress', progress)
 
-    expect(mocks.notificationSend).not.toHaveBeenCalled()
     expect(mocks.updateAppUpdateState).toHaveBeenNthCalledWith(1, {
       checking: false,
       downloading: true,

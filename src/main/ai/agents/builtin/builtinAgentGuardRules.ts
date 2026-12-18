@@ -44,7 +44,7 @@ export const BUILTIN_AGENT_TOOL_GUARD_RULES: readonly ToolGuardRule[] = [
       'use mcp__assistant-files__move_to_trash, which moves it to the operating-system trash; protected paths cannot be deleted.'
   },
   {
-    // Feedback skills submit through Bash under the user's identity (Lark form / GitHub issue).
+    // Feedback commands submit through Bash under the user's identity (Lark form / GitHub issue).
     id: 'assistant-feedback',
     bypassBehavior: 'skipInteractiveEffect',
     appliesTo: { roles: [BUILTIN_AGENT_ROLE.ASSISTANT] },

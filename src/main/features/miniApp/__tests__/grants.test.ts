@@ -49,8 +49,8 @@ describe('grants', () => {
 
   it('records and lists grants', () => {
     insertApp()
-    grantMiniAppPermissions(APP_ID, ['storage.get', 'notification.show'], '1.0.0')
-    expect(listGrants(APP_ID)).toEqual(['notification.show', 'storage.get'])
+    grantMiniAppPermissions(APP_ID, ['storage.get', 'file.save'], '1.0.0')
+    expect(listGrants(APP_ID)).toEqual(['file.save', 'storage.get'])
   })
 
   it('is idempotent when re-granting the same key', () => {
@@ -80,16 +80,16 @@ describe('grants', () => {
   it('treats promoting an optional leaf to required as newly required', () => {
     // Design §6.0.1 pins this: promotion removes the user's ability to revoke it. Diffing
     // the arrays FLATTENED hides it, turning promotion into a way around the install gate.
-    const before = manifest({ permissions: [], optionalPermissions: ['notification.show'] })
-    const after = manifest({ permissions: ['notification.show'], optionalPermissions: [] })
-    expect(diffDeclaredSets(before, after).added).toEqual(['notification.show'])
+    const before = manifest({ permissions: [], optionalPermissions: ['file.save'] })
+    const after = manifest({ permissions: ['file.save'], optionalPermissions: [] })
+    expect(diffDeclaredSets(before, after).added).toEqual(['file.save'])
   })
 
   it('does not let a newly OFFERED optional leaf block the update', () => {
     // The other half. An added optional permission is shown, never blocking: declining it
     // just means not granted, and the update still goes through (§6.0.1).
-    const after = manifest({ optionalPermissions: ['notification.show'] })
-    expect(diffDeclaredSets(manifest(), after)).toMatchObject({ added: [], addedOptional: ['notification.show'] })
+    const after = manifest({ optionalPermissions: ['file.save'] })
+    expect(diffDeclaredSets(manifest(), after)).toMatchObject({ added: [], addedOptional: ['file.save'] })
   })
 
   it('keeps a newly declared domain out of the grant diff but reports it as an added host', () => {

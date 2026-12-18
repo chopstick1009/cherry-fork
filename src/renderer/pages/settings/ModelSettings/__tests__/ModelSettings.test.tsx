@@ -1,10 +1,3 @@
-vi.mock('@renderer/components/cherryCloud/CherryCloudModelSelector', async () => {
-  const selector = await import('@renderer/components/ModelSelector')
-  return {
-    CherryCloudModelSelector: selector.ModelSelector
-  }
-})
-
 import '@testing-library/jest-dom/vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'

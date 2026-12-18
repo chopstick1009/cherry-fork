@@ -1,4 +1,5 @@
 import attachmentTool from './definitions/attachmentTool'
+import quickPhrasesTool from './definitions/quickPhrasesTool'
 import slashCommandsTool from './definitions/slashCommandsTool'
 import webSearchTool from './definitions/webSearchTool'
 import type { ComposerToolScope, ToolContext, ToolDefinition } from './types'
@@ -9,7 +10,12 @@ import type { ComposerToolScope, ToolContext, ToolDefinition } from './types'
  * tool set deterministic and tree-shake-safe: a tool exists iff it appears in this
  * array. Order is the display order surfaced by `getAllTools`.
  */
-export const BUILTIN_COMPOSER_TOOLS: ToolDefinition<any, any>[] = [attachmentTool, webSearchTool, slashCommandsTool]
+export const BUILTIN_COMPOSER_TOOLS: ToolDefinition<any, any>[] = [
+  attachmentTool,
+  quickPhrasesTool,
+  webSearchTool,
+  slashCommandsTool
+]
 
 export const getAllTools = (): ToolDefinition<any, any>[] => BUILTIN_COMPOSER_TOOLS
 

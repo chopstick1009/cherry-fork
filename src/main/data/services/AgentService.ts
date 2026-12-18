@@ -68,7 +68,6 @@ type AgentEntitySearchItem = Extract<EntitySearchItem, { type: 'agent' }>
 type AgentRelationField = 'mcps' | 'knowledgeBaseIds'
 type AgentCreateInput = AgentBase & {
   type: AgentType
-  skillIds?: string[]
 }
 
 interface EnsureBuiltinAgentInput {
@@ -368,8 +367,6 @@ export class AgentService {
     }
     const mcps = req.mcps ?? []
     const knowledgeBaseIds = req.knowledgeBaseIds ?? []
-    const globalSkillService = getDataService('AgentGlobalSkillService')
-    const skillIds = Array.from(new Set(req.skillIds ?? []))
 
     // Omit undefined fields so DB defaults apply; instructions is required and has no DB default.
     // `insertWithOrderKey` computes the omitted orderKey for the requested position.
@@ -386,24 +383,11 @@ export class AgentService {
       configuration: req.configuration
     }
 
-    // Validate referenced skills before opening the write tx so the main path
-    // reports the missing resource as Skill, not as the Agent FK fallback. The
-    // write tx rechecks the same IDs before inserting the agent to close the
-    // delete-after-prevalidation race.
-    // AgentGlobalSkillService is resolved through the registry (not a direct import)
-    // to keep this service↔service edge out of the static import graph — see
-    // dataServiceRegistry.
-    for (const skillId of skillIds) {
-      if (!globalSkillService.getById(skillId)) {
-        throw DataApiErrorFactory.notFound('Skill', skillId)
-      }
-    }
     this.assertKnowledgeBasesExistTx(application.get('DbService').getDb(), knowledgeBaseIds)
 
     const row = withSqliteErrors(
       () =>
         application.get('DbService').withWriteTx((tx) => {
-          getDataService('AgentGlobalSkillService').assertSkillsExistTx(tx, skillIds, 'create agent')
           this.assertKnowledgeBasesExistTx(tx, knowledgeBaseIds)
           const result = this.createAgentTx(tx, id, insertData, 'first')
           // Insert junction rows for MCP associations
@@ -417,12 +401,6 @@ export class AgentService {
             tx.insert(agentKnowledgeBaseTable)
               .values(knowledgeBaseIds.map((knowledgeBaseId) => ({ agentId: id, knowledgeBaseId })))
               .run()
-          }
-          // Enable the selected global skills for the new agent. DB-only: workspace
-          // symlinks don't exist yet (no session/workspace at create time) and get
-          // reconciled later by SkillService when a workspace appears.
-          for (const skillId of skillIds) {
-            globalSkillService.upsertJoinTx(tx, id, skillId, true)
           }
           if (avatarFileId) this.setAvatarSlotTx(tx, id, avatarFileId)
           return result
@@ -783,20 +761,7 @@ export class AgentService {
     // Handle mcps + knowledgeBaseIds separately — they live in junction tables, not the agent row.
     const newMcps = updates.mcps
     const newKnowledgeBaseIds = updates.knowledgeBaseIds
-    const newSkillUpdates = updates.skillUpdates
 
-    // Same two-step validation as createAgent: pre-check each id outside the write
-    // tx so a missing skill surfaces as `Skill` not-found (not the Agent FK
-    // fallback). The in-tx recheck that closes the delete-after-prevalidation race
-    // lives inside AgentGlobalSkillService.applyJoinUpdatesByAgentTx. Resolved via the
-    // registry to keep the service↔service edge out of the static import graph.
-    if (newSkillUpdates !== undefined) {
-      for (const update of newSkillUpdates) {
-        if (!getDataService('AgentGlobalSkillService').getById(update.skillId)) {
-          throw DataApiErrorFactory.notFound('Skill', update.skillId)
-        }
-      }
-    }
     if (newKnowledgeBaseIds !== undefined) {
       this.assertKnowledgeBasesExistTx(application.get('DbService').getDb(), newKnowledgeBaseIds)
     }
@@ -882,9 +847,6 @@ export class AgentService {
                 .values(newKnowledgeBaseIds.map((knowledgeBaseId) => ({ agentId: id, knowledgeBaseId })))
                 .run()
             }
-          }
-          if (newSkillUpdates !== undefined) {
-            getDataService('AgentGlobalSkillService').applyJoinUpdatesByAgentTx(tx, id, newSkillUpdates)
           }
         }),
       defaultHandlersFor('Agent', id)

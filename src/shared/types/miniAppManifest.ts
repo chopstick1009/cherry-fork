@@ -61,8 +61,6 @@ export const MINI_APP_METHODS = {
   // file, the grant is what lets the user stop an app that keeps asking.
   'file.export': { gate: 'grant' },
 
-  'notification.show': { gate: 'grant' },
-
   // Both directions gated, and both refused unless the guest has keyboard focus: a
   // background app reading what the user copied elsewhere, or swapping what they are
   // about to paste, is the clipboard's classic abuse.

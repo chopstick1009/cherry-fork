@@ -115,8 +115,7 @@ function Harness({
       permissionMode: 'default',
       modelId,
       prompt,
-      knowledgeBaseIds: [],
-      skillIds: []
+      knowledgeBaseIds: []
     }
   })
 

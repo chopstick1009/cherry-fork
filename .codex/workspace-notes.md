@@ -140,3 +140,18 @@
 - **附带处理**：切换到非 portable 后 `AppUpdaterService` 会在启动 5 秒后自动检查更新，但 dev 构建的 resources 没有 `app-update.yml`，于是每 5/10 分钟报 `ENOENT` 并广播 `app.updater.error`。portable 模式原本会跳过自动检查，因此本次在开发数据区的 preference 中把 `app.dist.auto_update.enabled` 置为 `false`（`Data/cherrystudio.sqlite`）；手动检查不受影响。
 - **测试结果**：`pnpm test:main src/main/core/paths/__tests__/pathRegistry.test.ts` 为 82 passed、2 failed。失败项 `keeps conditional Code Mate skill templates...` 和 `isolates the managed DeepSeek Harness workspace...` 来自工作区里未提交的精简改动已删除 `feature.code_cli.skills.builtin`、`feature.deepseek_harness.workspace` 的路径定义，与本次改动无关，未处理。
 - **环境经验**：当前 PATH 中没有 `pnpm`，`pwsh` 命令也不存在（`tools.pwsh` 实际是 Windows PowerShell）。本次用 `D:\NodeJS24.12\node-v24.12.0-win-x64\node.exe` 执行 DSH runtime 的 `pnpm.mjs`（12.6.0）；执行 `.ps1` 需要 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File`。
+
+### 2026-12-17：未提交半成品基线处置与按清单继续删减
+
+- **现象**：工作区带有 2026-12-01 未提交的 “chat-only code surface” 半成品：728 个已暂存删除、43 个修改；`pnpm typecheck` 报 384 个 node 错误 + 60 个 web 错误（被删的 Agent/agentSession/MCP/codeCli/skills 模块仍被大量引用），且该状态距基线提交已 16 天。
+- **处理**：把半成品整体提交到 `wip/chat-only-code-surface-20261201` 保留（含未跟踪的 proposed Agent Note 与 codeCli 残留），`git switch main` 回到 9a061ff841 的干净基线（typecheck node/web 均通过），再在 main 上按本次清单做删减。
+- **环境**：PATH 无 pnpm，创建 `.context/bin-shim/pnpm.cmd` 转发 DSH 自带 node + pnpm.mjs；命令前 prepend node 与 shim 目录。typecheck 用 `pnpm.cmd typecheck:node` / `typecheck:web`，输出用 `cmd.exe /d /c "... > .context\\xxx.log 2>&1"` 便于读取。
+- **踩坑**：`tools.read` 对大文件会静默截断（约 50KB 整体、单行 >2000 字符）；不能用 read→write 全量改写大文件，应使用 apply_patch、精确 edit 或 node fs。
+- **旧测试**：`AppShellTabBar.test.tsx` 的 launchpad 加号用例和 mini-app 图标用例在基线即失败（对应功能已在 cc3620f86e/67d98dfca2 删除）；本轮恢复加号后改写了 launchpad 用例，mini-app 图标用例仍是基线遗留。
+- **本轮删减**：订阅（Cherry Cloud）/通知中心/帮助菜单从头像菜单移除并删底层代码；模型服务只保留 Anthropic、Gemini、深度求索、OpenAI、New API（`src/shared/data/presets/providerAllowlist.ts` + 可见性过滤 + seeder 白名单）；移除默认模型设置页、技能设置与内置技能包（resources/skills、resources/code-cli-skills）；移除 WebDAV/坚果云/S3 云备份；恢复输入框快捷提示词（`quickPhrasesTool` 定义被 cc3620f86e 删掉但按钮 manifest 还在）；恢复顶栏加号新开对话标签页。
+
+- **验证**：`pnpm typecheck:node` / `typecheck:web` / `typecheck:e2e` 均 0 错；`pnpm build` 退出码 0；`pnpm i18n:check` 通过（117774 条）；i18n 语言包先按字典序重排修复了基线已有的一个乱序键。用干净 HEAD worktree 对照跑本轮失败的 25 个 renderer 用例：基线已失败 72 条；本轮的 `ResourceCreateWizard`（移除能力/技能步骤后 3 次 NEXT → 2 次）、`ChatConversationControls`（CherryCloudModelSelector mock → ModelSelector mock）、`ChatMarkdownFilePaths`（/settings/skills 路由）已更新，另修了 `buildAgentParams`（自动化 guidance 不再含 cherry-browser/computer 字样）、`presetProviderSeeder`（新增白名单清理用例）和 `SeedRunner`（被删的 agent.skills 偏好断言）。
+- **已知基线失败（非本轮引入）**：Windows 无 symlink 权限（EPERM）的一批安全测试、IPv6/代理、POSIX 路径与剪贴板断言、设备身份 key store、launchpad/agents/mcp 路由旧用例、settingsSearchIndex（quick-assistant 路由与 import-deepseek 锚点缺失）。完整 main 套件 112 failed / 21088 passed，renderer 84 failed / 11522 passed（含上述基线失败）。
+- **踩坑（worktree + node_modules junction）**：为对照基线在 `.context/baseline-wt` 建了 detached worktree 并把 `node_modules` junction 到主仓库；在该目录执行 `pnpm`（即使失败）会把 `node_modules/@cherrystudio/*` 等 junction 改指向 baseline-wt（其中 packages 的 dist 未构建 → typecheck 报 Cannot find module @cherrystudio/agent-runtime）。修复：主仓库执行 `pnpm.cmd install --offline --frozen-lockfile --ignore-scripts` 重新链接；先 `rmdir` baseline-wt 的 node_modules junction 再删除 worktree 目录。不要再在带 node_modules junction 的 worktree 里跑 pnpm。
+- **e2e 清理**：`pnpm build` 的 typecheck 含 e2e；删了失效场景 `tests/e2e/ondemand/specs/file-editor.ts`（技能文件编辑器）、`tests/e2e/regression/scenarios/notificationSettings.ts`、`skillChatTrigger.ts` 及 phases 里的引用。
+- **其他**：`pnpm install` 修复链接后未改 package.json / pnpm-lock。遗留未做：package.json 里已无引用的 webdav / @aws-sdk 依赖与若干文档、e2e 胶水脚本中的旧特性文字（未删）。

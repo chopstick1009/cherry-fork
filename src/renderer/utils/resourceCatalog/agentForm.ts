@@ -7,7 +7,7 @@ import {
   normalizeHeartbeatTimeoutMinutes
 } from '@shared/ai/agentHeartbeat'
 import { normalizePiDisabledToolId } from '@shared/ai/piBuiltinTools'
-import type { AgentSkillUpdateDto, UpdateAgentDto } from '@shared/data/api/schemas/agents'
+import type { UpdateAgentDto } from '@shared/data/api/schemas/agents'
 import type { AgentConfiguration } from '@shared/data/types/agent'
 import type { UniqueModelId } from '@shared/data/types/model'
 
@@ -34,7 +34,6 @@ export interface AgentFormState {
   mcps: string[]
   /** Knowledge bases bound to the agent (empty = kb_* tools not exposed). */
   knowledgeBaseIds: string[]
-  skillIds: string[]
   /** Opt-out list of disabled tool names (empty = all enabled). */
   disabledTools: string[]
 
@@ -96,7 +95,7 @@ function envVarsFromText(text: string): Record<string, string> {
   return Object.fromEntries(entries)
 }
 
-export function buildInitialAgentFormState(agent?: AgentDetail | null, skillIds: string[] = []): AgentFormState {
+export function buildInitialAgentFormState(agent?: AgentDetail | null): AgentFormState {
   const cfg: AgentConfiguration = agent?.configuration ?? {}
   return {
     name: agent?.name ?? '',
@@ -107,7 +106,6 @@ export function buildInitialAgentFormState(agent?: AgentDetail | null, skillIds:
     instructions: agent?.instructions ?? '',
     mcps: [...(agent?.mcps ?? [])],
     knowledgeBaseIds: [...(agent?.knowledgeBaseIds ?? [])],
-    skillIds: [...skillIds],
     disabledTools: (agent?.disabledTools ?? []).map((name) =>
       agent?.type === 'pi' || agent?.type === 'pi-durable' ? normalizePiDisabledToolId(name) : name
     ),
@@ -190,11 +188,6 @@ export function diffAgentUpdate(baseline: AgentFormState, next: AgentFormState):
     dto.knowledgeBaseIds = next.knowledgeBaseIds
     dirty = true
   }
-  const skillUpdates = diffSkillUpdates(baseline.skillIds, next.skillIds)
-  if (skillUpdates.length > 0) {
-    dto.skillUpdates = skillUpdates
-    dirty = true
-  }
   if (!arraysEqual(baseline.disabledTools, next.disabledTools)) {
     dto.disabledTools = next.disabledTools
     dirty = true
@@ -274,21 +267,6 @@ function stringSetsEqual(a: readonly string[], b: readonly string[]): boolean {
   const aSet = new Set(a)
   const bSet = new Set(b)
   return aSet.size === bSet.size && [...aSet].every((value) => bSet.has(value))
-}
-
-function diffSkillUpdates(baselineSkillIds: readonly string[], nextSkillIds: readonly string[]): AgentSkillUpdateDto[] {
-  const baselineSet = new Set(baselineSkillIds)
-  const nextSet = new Set(nextSkillIds)
-  const updates: AgentSkillUpdateDto[] = []
-
-  for (const skillId of baselineSkillIds) {
-    if (!nextSet.has(skillId)) updates.push({ skillId, isEnabled: false })
-  }
-  for (const skillId of nextSkillIds) {
-    if (!baselineSet.has(skillId)) updates.push({ skillId, isEnabled: true })
-  }
-
-  return updates
 }
 
 // ---------------------------------------------------------------------------

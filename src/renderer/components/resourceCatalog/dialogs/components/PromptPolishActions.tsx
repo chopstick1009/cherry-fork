@@ -1,11 +1,10 @@
-import { LoaderCircle, Settings2, Sparkles, Undo2, X } from 'lucide-react'
+import { LoaderCircle, Sparkles, Undo2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, Tooltip } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
 import { useDefaultModel } from '@renderer/hooks/useModel'
-import { openSettingsTab } from '@renderer/services/mainWindowNavigation'
 import { toast } from '@renderer/services/toast'
 import { fetchGenerate } from '@renderer/utils/aiGeneration'
 import { getErrorMessage } from '@renderer/utils/error'
@@ -13,7 +12,6 @@ import { getErrorMessage } from '@renderer/utils/error'
 const logger = loggerService.withContext('PromptPolishActions')
 const PROTECTED_PROMPT_TOKEN_PATTERN = /\{\{[^{}\r\n]+\}\}|\$\{[^{}\r\n]+\}/g
 const PROMPT_POLISH_TIMEOUT_MS = 60_000
-const DEFAULT_MODEL_SETTINGS_PATH = '/settings/model' as const
 
 type RestoreState = {
   original: string
@@ -72,7 +70,6 @@ export function PromptPolishActions({
     { model: modelLabel }
   )
   const cancelLabel = t('library.config.prompt.cancel_with_model', { model: modelLabel })
-  const settingsLabel = t('library.config.prompt.open_default_model_settings')
   const onChangeRef = useRef(onChange)
   const onRunningChangeRef = useRef(onRunningChange)
 
@@ -106,11 +103,6 @@ export function PromptPolishActions({
   const canUndo = restoreState?.polished === value
   const undoDisabled = disabled || running
   const actionDisabled = disabled || !generationSource
-  const settingsAction = {
-    label: settingsLabel,
-    onClick: () => openSettingsTab(DEFAULT_MODEL_SETTINGS_PATH)
-  }
-
   const stopActiveRequest = (controller: AbortController, reason: DOMException): boolean => {
     if (abortControllerRef.current !== controller) return false
 
@@ -149,8 +141,7 @@ export function PromptPolishActions({
     if (!requestModel && !isDefaultModelLoading) {
       toast.error({
         title: failureTitle,
-        description: t('error.model.not_exists'),
-        action: settingsAction
+        description: t('error.model.not_exists')
       })
       return
     }
@@ -164,7 +155,7 @@ export function PromptPolishActions({
     setRestoreState(null)
     timeoutRef.current = setTimeout(() => {
       if (stopActiveRequest(controller, new DOMException(t('error.request_timeout'), 'TimeoutError'))) {
-        toast.error({ title: failureTitle, description: t('error.request_timeout'), action: settingsAction })
+        toast.error({ title: failureTitle, description: t('error.request_timeout') })
       }
     }, PROMPT_POLISH_TIMEOUT_MS)
 
@@ -188,8 +179,7 @@ export function PromptPolishActions({
       if (!polished.trim()) {
         toast.error({
           title: failureTitle,
-          description: t('error.no_response'),
-          action: settingsAction
+          description: t('error.no_response')
         })
         return
       }
@@ -217,8 +207,7 @@ export function PromptPolishActions({
       const missingModel = cause.message === t('error.model.not_exists')
       toast.error({
         title: failureTitle,
-        description: missingModel ? t('error.model.not_exists') : getErrorMessage(cause),
-        action: settingsAction
+        description: missingModel ? t('error.model.not_exists') : getErrorMessage(cause)
       })
     } finally {
       if (requestIdRef.current === requestId) {
@@ -253,16 +242,6 @@ export function PromptPolishActions({
           </Button>
         </Tooltip>
       ) : null}
-      <Tooltip content={settingsLabel}>
-        <Button
-          type="button"
-          variant="ghost"
-          aria-label={settingsLabel}
-          onClick={settingsAction.onClick}
-          className="flex size-6 min-h-0 items-center justify-center rounded-md border border-border-subtle p-0 text-muted-foreground! shadow-none transition-colors hover:bg-accent/50 hover:text-foreground! focus-visible:bg-accent/50 focus-visible:text-foreground! focus-visible:ring-0">
-          <Settings2 className="size-3" />
-        </Button>
-      </Tooltip>
       {running ? (
         <Tooltip content={cancelLabel}>
           <Button

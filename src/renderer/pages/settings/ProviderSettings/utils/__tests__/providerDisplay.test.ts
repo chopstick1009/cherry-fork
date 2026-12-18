@@ -37,6 +37,13 @@ describe('isProviderSettingsListVisibleProvider', () => {
   it('keeps a normal provider visible', () => {
     expect(isProviderSettingsListVisibleProvider(provider('openai'))).toBe(true)
   })
+
+  it('hides preset providers outside the kept allowlist', () => {
+    expect(isProviderSettingsListVisibleProvider(presetSource({ id: 'silicon', presetProviderId: 'silicon' }))).toBe(
+      false
+    )
+    expect(isProviderSettingsListVisibleProvider(presetSource({ id: 'gemini', presetProviderId: 'gemini' }))).toBe(true)
+  })
 })
 
 describe('isProviderPresetInstanceSource', () => {

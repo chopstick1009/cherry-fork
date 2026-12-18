@@ -52,7 +52,6 @@ export const CHERRY_MCP_SERVER = {
   COMPUTER: 'computer',
   AUTOMATION: 'automation',
   AGENT_MEMORY: 'agent-memory',
-  SKILLS: 'skills',
   MCP_MANAGER: 'mcp-manager',
   ASSISTANT: 'assistant',
   ASSISTANT_FILES: 'assistant-files',
@@ -110,9 +109,6 @@ const BUILTIN_TOOL_POLICIES = {
   cherryGenerateImage: tool(CHERRY_MCP_SERVER.CHERRY_TOOLS, GENERATE_IMAGE_TOOL_NAME, 'required'),
 
   agentMemory: tool(CHERRY_MCP_SERVER.AGENT_MEMORY, 'memory', 'auto'),
-  searchSkills: tool(CHERRY_MCP_SERVER.SKILLS, 'search_skills', 'auto'),
-  // Installs third-party skill code: only bypassPermissions may skip the prompt, Pi's auto mode included.
-  installSkill: tool(CHERRY_MCP_SERVER.SKILLS, 'install_skill', 'required'),
   // A stdio install launches an arbitrary local command with the caller's env, so this asks per call
   // like cli_install rather than deferring to the runtime's permission mode.
   installMcpServer: tool(CHERRY_MCP_SERVER.MCP_MANAGER, 'install_mcp_server', 'required'),

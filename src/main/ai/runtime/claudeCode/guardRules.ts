@@ -33,7 +33,6 @@ import { imageExts } from '@shared/utils/file'
 
 import { BASH_NO_PROGRESS_HARD_THRESHOLD } from './bashNoProgress'
 import { isPathWithinAllowedRoots } from './pathContainment'
-import { checkSkillRuntimeDependencies, SKILL_TOOL_NAME } from './skillDependencies'
 
 export const ASK_USER_QUESTION_TOOL_NAME = 'AskUserQuestion'
 export const HEADLESS_INTERACTIVE_TOOL_DENIAL =
@@ -110,19 +109,11 @@ const pathOutsideAllowedRoots = async (ctx: ToolGuardContext): Promise<GuardHit 
   return { evidence: requestedPath }
 }
 
-const skillWithAbsentDependency = async (ctx: ToolGuardContext): Promise<GuardHit | null> => {
-  const skillName = ctx.input?.skill
-  if (typeof skillName !== 'string' || !skillName) return null
-  const { deny } = await checkSkillRuntimeDependencies(skillName, ctx.cwd, ctx.pluginDirectories)
-  return deny ? { evidence: deny } : null
-}
-
 const bashRepeatWithoutProgress = (ctx: ToolGuardContext): GuardHit | null => {
   const command = bashCommand(ctx)
   if (!command) return null
   const run = ctx.bashNoProgressRun?.(command)
-  // Hard tier only: the soft tier (a one-shot warning at BASH_NO_PROGRESS_THRESHOLD) lives in the
-  // hook plane, the same split as skill-dependency's deny/advisory halves.
+  // Hard tier only: the soft tier (a one-shot warning at BASH_NO_PROGRESS_THRESHOLD) lives in the hook plane.
   return run !== undefined && run >= BASH_NO_PROGRESS_HARD_THRESHOLD ? { evidence: String(run) } : null
 }
 
@@ -234,16 +225,6 @@ const CROSS_CUTTING_TOOL_GUARD_RULES: readonly ToolGuardRule[] = [
       reason: GLOBAL_INSTALL_UNATTENDED_DENIAL,
       skipHeadlessDenyInBypass: true
     }
-  },
-  {
-    // The SDK forks a skill whether or not its declared subagent exists, degrading into unrelated
-    // output instead of an error. Only a provably absent dependency blocks; everything else is
-    // advisory context (see skillDependencies). Not an approval — bypassPermissions does not lift it.
-    id: 'skill-absent-dependency',
-    bypassBehavior: 'enforce',
-    match: { tool: SKILL_TOOL_NAME, when: skillWithAbsentDependency },
-    effect: 'deny',
-    reason: (hit) => hit.evidence ?? 'The skill declares a runtime dependency that is not installed.'
   },
   {
     // A stuck loop burns tokens fastest on unattended bypass runs, so this is a conduct rule, not

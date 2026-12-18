@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ComposerAttachment } from '@renderer/utils/message/composerAttachment'
-import type { LocalSkill } from '@shared/types/skill'
 
-import {
-  agentComposerTokenId,
-  agentFileToComposerToken,
-  agentSkillToComposerToken,
-  getAgentComposerTokenIds
-} from '../agentComposerTokens'
+import { agentComposerTokenId, agentFileToComposerToken, getAgentComposerTokenIds } from '../agentComposerTokens'
 
 describe('agent composer token mapping', () => {
   it('maps files to stable composer token ids', () => {
@@ -37,19 +31,6 @@ describe('agent composer token mapping', () => {
     const file = { path: '/tmp/agent.ts' } as ComposerAttachment
 
     expect(() => agentComposerTokenId.file(file)).toThrow('fileTokenSourceId')
-  })
-
-  it('prompts with the skill directory name when the display name differs', () => {
-    const skill = {
-      name: 'Magic Word',
-      description: 'Prints the magic word',
-      filename: 'magic-word'
-    } satisfies LocalSkill
-
-    expect(agentSkillToComposerToken(skill)).toMatchObject({
-      label: 'Magic Word',
-      promptText: 'Use the magic-word skill.'
-    })
   })
 
   it('extracts file token ids by kind', () => {

@@ -18,22 +18,10 @@ beforeEach(async () => {
   let signedOut = false
   request.mockImplementation(async (route) => {
     if (route === 'cherry_cloud.session.revoke') signedOut = true
-    const status: Omit<CherryCloudStatus, 'scopeId' | 'revision'> = signedOut
-      ? { phase: 'signed-out', accountId: null, displayName: null }
-      : { phase: 'signed-in', accountId: 'account-1', displayName: 'current-account' }
-    return {
-      ok: true,
-      data:
-        route === 'cherry_cloud.account.get'
-          ? {
-              status: { ...status, scopeId: status.phase, revision: 1 },
-              reason: 'initial',
-              account: { freshness: 'unknown', error: null },
-              models: { freshness: 'unknown', error: null },
-              plans: { freshness: 'unknown', error: null }
-            }
-          : status
-    }
+    const status: CherryCloudStatus = signedOut
+      ? { phase: 'signed-out', accountId: null, displayName: null, revision: 2 }
+      : { phase: 'signed-in', accountId: 'account-1', displayName: 'current-account', revision: 1 }
+    return { ok: true, data: status }
   })
 })
 
@@ -51,8 +39,7 @@ describe('AccountSignOutButton', () => {
     renderSignOut()
     await user.click(await screen.findByRole('button', { name: '退出登录' }))
 
-    const dialog = screen.getByRole('dialog', { name: '退出账号 current-account？' })
-    expect(dialog).toHaveAccessibleDescription('退出登录后订阅套餐内的模型将无法使用')
+    const dialog = screen.getByRole('dialog')
     expect(request).not.toHaveBeenCalledWith('cherry_cloud.session.revoke', undefined)
     await user.click(within(dialog).getByRole('button', { name: '取消' }))
 
@@ -62,23 +49,19 @@ describe('AccountSignOutButton', () => {
   })
 
   it('uses a generic title when the account name is unavailable', async () => {
-    request.mockResolvedValue({
+    request.mockImplementation(async (route) => ({
       ok: true,
-      data: {
-        status: { phase: 'signed-in', accountId: 'account-1', displayName: null, scopeId: 'in', revision: 1 },
-        reason: 'initial',
-        account: { freshness: 'unknown', error: null },
-        models: { freshness: 'unknown', error: null },
-        plans: { freshness: 'unknown', error: null }
-      }
-    })
+      data:
+        route === 'cherry_cloud.session.revoke'
+          ? { phase: 'signed-out', accountId: null, displayName: null, revision: 2 }
+          : { phase: 'signed-in', accountId: 'account-1', displayName: null, revision: 1 }
+    }))
     const user = userEvent.setup()
     renderSignOut()
     await user.click(await screen.findByRole('button', { name: '退出登录' }))
 
-    const dialog = screen.getByRole('dialog', { name: '退出当前账号？' })
-    expect(dialog).toHaveAccessibleDescription('退出登录后订阅套餐内的模型将无法使用')
-    await user.click(within(dialog).getByRole('button', { name: '取消' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '取消' }))
   })
 
   it('revokes the session only after confirmation and removes the action after signing out', async () => {

@@ -7,12 +7,13 @@ import { providerService } from '@data/services/ProviderService'
 import { generateOrderKeySequenceBetween } from '@data/services/utils/orderKey'
 import { resolveRegistryPaths } from '@data/services/utils/registryDataPaths'
 import { loggerService } from '@logger'
+import { isVisibleProviderPresetId } from '@shared/data/presets/providerAllowlist'
 import type { AuthConfig } from '@shared/data/types/provider'
 
 import type { DbType, ISeeder } from '../../types'
 
 const logger = loggerService.withContext('PresetProviderSeeder')
-const SEEDER_REVISION = 1
+const SEEDER_REVISION = 2
 const LEGACY_INVALID_ORDER_KEY = 'zz'
 
 /**
@@ -52,6 +53,19 @@ function toDbRow(p: ProtoProviderConfig) {
   }
 }
 
+function isEmptySeedRow(row: typeof userProviderTable.$inferSelect, preset: ProtoProviderConfig): boolean {
+  return (
+    row.name === preset.name &&
+    row.logoKey === null &&
+    row.endpointConfigs === null &&
+    row.defaultChatEndpoint === null &&
+    (row.apiKeys?.length ?? 0) === 0 &&
+    row.providerSettings === null &&
+    row.isEnabled === false &&
+    JSON.stringify(row.authConfig ?? null) === JSON.stringify(getSeedAuthConfig(preset.id))
+  )
+}
+
 export class PresetProviderSeeder implements ISeeder {
   readonly name = 'presetProvider'
   readonly description = 'Insert preset provider configurations'
@@ -77,7 +91,9 @@ export class PresetProviderSeeder implements ISeeder {
       throw new Error('PresetProviderSeeder: failed to load registry providers', { cause: error })
     }
 
-    const rows = rawProviders.map(toDbRow)
+    const visibleProviders = rawProviders.filter((provider) => isVisibleProviderPresetId(provider.id))
+    const rows = visibleProviders.map(toDbRow)
+    const presetsByProviderId = new Map(rawProviders.map((provider) => [provider.id, provider]))
 
     db.transaction((tx) => {
       const invalidProviders = tx
@@ -108,6 +124,19 @@ export class PresetProviderSeeder implements ISeeder {
             .run()
         })
         logger.warn('Repaired legacy provider order keys', { count: invalidProviders.length })
+      }
+
+      const existingRows = tx.select().from(userProviderTable).all()
+      for (const row of existingRows) {
+        const preset = presetsByProviderId.get(row.providerId)
+        if (
+          preset &&
+          !isVisibleProviderPresetId(preset.id) &&
+          row.presetProviderId === (preset.presetProviderId ?? preset.id) &&
+          isEmptySeedRow(row, preset)
+        ) {
+          tx.delete(userProviderTable).where(eq(userProviderTable.providerId, row.providerId)).run()
+        }
       }
 
       if (rows.length > 0) {

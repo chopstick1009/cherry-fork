@@ -34,8 +34,6 @@ interface SidebarAppDefinition<Id extends SidebarFavorite = SidebarFavorite> {
   routePrefix: string
   /** Url to open when no tab exists yet (defaults to `routePrefix`). */
   resolveUrl?: (ctx: SidebarNavContext) => string
-  /** Highlight the sidebar entry only on the exact base route, not on sub-routes owned by the app. */
-  exactRouteFocus?: boolean
   conversationRoute?: SidebarConversationRoute
 }
 
@@ -104,11 +102,6 @@ export function getSidebarMenuPath(favorite: SidebarAppId, defaultPaintingProvid
   const app = getSidebarApp(favorite)
   if (!app) return ''
   return app.resolveUrl?.({ defaultPaintingProvider }) ?? app.routePrefix
-}
-
-export function resolveSidebarActiveItem(url: string): SidebarAppId | '' {
-  const match = SIDEBAR_APPS.find((app) => (app.exactRouteFocus ? url === app.routePrefix : tabBelongsToApp(app, url)))
-  return match?.id ?? ''
 }
 
 export function isSidebarAppId(value: string): value is SidebarAppId {

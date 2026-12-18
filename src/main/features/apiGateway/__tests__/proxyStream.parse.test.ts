@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { StreamListener } from '@main/ai/streamManager/types'
 import { BaseService } from '@main/core/lifecycle'
-import { CHERRY_CLOUD_MODEL_GROUP, CHERRY_CLOUD_PROVIDER_ID } from '@shared/data/presets/cherryai'
+const CHERRY_CLOUD_PROVIDER_ID = 'cherryai-subscription'
+const CHERRY_CLOUD_MODEL_GROUP = 'Cherry Cloud'
 import { createUniqueModelId } from '@shared/data/types/model'
 
 /**

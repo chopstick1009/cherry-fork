@@ -32,8 +32,8 @@ function isUnpublishedReleaseError(message: string): boolean {
   )
 }
 
-// Main-only IPC->notification subscriber (twin of useStorageMonitorNotification):
-// maps updater IPC events onto toasts, notifications, and the update dialog.
+// Main-only IPC subscriber (twin of useStorageMonitorNotification): maps updater
+// IPC events onto toasts, popups, and the update dialog.
 //
 // Intentionally a React hook, not a service: service-ification was considered and
 // rejected — it depends on React-visible state (useAppUpdateState cache, toast/popup)

@@ -18,14 +18,5 @@
     "bootstrap_completed": true,
     "builtin_role": "assistant",
     "env_vars": {}
-  },
-  "skills": [
-    "cherry-assistant-guide",
-    "cherry-skill-marketplace",
-    "claude-automation-recommender",
-    "faq-collector",
-    "cherry-studio-feedback",
-    "issue-reporter",
-    "skills-manager"
-  ]
+  }
 }

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { REASONING_FORMAT_PROFILES } from '@cherrystudio/provider-registry'
-import { CHERRY_CLOUD_MODEL_GROUP, CHERRY_CLOUD_PROVIDER_ID } from '@shared/data/presets/cherryai'
+const CHERRY_CLOUD_PROVIDER_ID = 'cherryai-subscription'
+const CHERRY_CLOUD_MODEL_GROUP = 'Cherry Cloud'
 import { ENDPOINT_TYPE, type EndpointType, type Model, MODEL_CAPABILITY } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
 import { computeLanguageCost } from '@shared/utils/usagePricing'
@@ -16,7 +17,6 @@ const mocks = vi.hoisted(() => ({
   getLastRuntimeResumeToken: vi.fn(),
   resolveEffectiveEndpoint: vi.fn(),
   buildSessionSettings: vi.fn(),
-  buildSkillWhitelist: vi.fn(),
   findChannelBySessionId: vi.fn(),
   findMcpServerByIdOrName: vi.fn(),
   getMcpInstructions: vi.fn(),
@@ -111,7 +111,6 @@ vi.mock('../../../provider/endpoint', () => ({
 
 vi.mock('../settingsBuilder', () => ({
   buildClaudeCodeSessionSettings: mocks.buildSessionSettings,
-  buildSkillWhitelist: mocks.buildSkillWhitelist,
   getClaudeCodeLoginShellEnvironment: mocks.getClaudeCodeLoginShellEnvironment
 }))
 
@@ -163,7 +162,6 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
       apiKeySelection: { attribution: 'explicit', id: 'key-a', masked: 'api-****-key' }
     })
     mocks.getApiKeys.mockReturnValue([{ key: 'api-key', isEnabled: true }])
-    mocks.buildSkillWhitelist.mockResolvedValue([])
     mocks.findChannelBySessionId.mockReturnValue(null)
     mocks.findMcpServerByIdOrName.mockReturnValue(undefined)
     mocks.preferenceGet.mockReturnValue(undefined)
@@ -439,7 +437,7 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
       expect(agentSnapshot).toBe(materializedAgent)
       // Simulate an agent edit while the async settings builder is still materializing the request.
       mocks.getAgent.mockReturnValue(editedAgent)
-      return { env: agentSnapshot.configuration.env_vars, skills: [] }
+      return { env: agentSnapshot.configuration.env_vars }
     })
 
     const request = await buildClaudeCodeQueryRequestForAgentSession('session-1')
@@ -463,7 +461,7 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
       expect(options?.linkedChannelSnapshot).toBeNull()
       // Simulate an external channel binding while settings are still being materialized.
       mocks.findChannelBySessionId.mockReturnValue({ id: 'channel-1', sessionId: 'session-1', agentId: 'agent-1' })
-      return { env: {}, skills: [] }
+      return { env: {} }
     })
 
     const request = await buildClaudeCodeQueryRequestForAgentSession('session-1')
@@ -506,7 +504,7 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
       // Simulate provider/model edits while the async settings builder is still materializing.
       mocks.getProviderByProviderId.mockReturnValue(editedProvider)
       mocks.getModelByKey.mockReturnValue({ id: 'model-1', apiModelId: 'new-model' })
-      return { env: {}, skills: [] }
+      return { env: {} }
     })
 
     const request = await buildClaudeCodeQueryRequestForAgentSession('session-1')
@@ -541,7 +539,7 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
       expect(options?.mcpServerSnapshots?.get('mcp-1')).toBe(materializedServer)
       // Simulate an MCP definition edit while the async settings builder is still materializing.
       mocks.findMcpServerByIdOrName.mockReturnValue(editedServer)
-      return { env: {}, skills: [] }
+      return { env: {} }
     })
 
     const request = await buildClaudeCodeQueryRequestForAgentSession('session-1')
@@ -1604,7 +1602,6 @@ describe('deriveConnectionConfig', () => {
     }))
     mocks.resolveEffectiveEndpoint.mockImplementation(resolveTestEffectiveEndpoint)
     mocks.getApiKeys.mockReturnValue([{ key: 'api-key', isEnabled: true }])
-    mocks.buildSkillWhitelist.mockResolvedValue([])
     mocks.findChannelBySessionId.mockReturnValue(null)
     mocks.findMcpServerByIdOrName.mockReturnValue(undefined)
     mocks.preferenceGet.mockReturnValue(undefined)
@@ -2024,11 +2021,6 @@ describe('deriveConnectionConfig', () => {
     const workspaceChanged = await deriveSignature()
     expect(workspaceChanged.rebuildSignature).not.toBe(base.rebuildSignature)
     mocks.getSessionById.mockReturnValue(sessionWithWorkspace)
-
-    mocks.buildSkillWhitelist.mockResolvedValue(['new-skill'])
-    const skillsChanged = await deriveSignature()
-    expect(skillsChanged.rebuildSignature).not.toBe(base.rebuildSignature)
-    mocks.buildSkillWhitelist.mockResolvedValue([])
 
     mocks.getAgent.mockReturnValue({
       id: 'agent-1',

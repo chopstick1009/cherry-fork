@@ -124,17 +124,9 @@ describe('PromptPolishActions cancellation', () => {
     expect(signal.aborted).toBe(true)
     expect(mocks.toastError).toHaveBeenCalledWith({
       title: 'library.config.prompt.polish_failed_title',
-      description: 'Request timed out',
-      action: {
-        label: 'Open default model settings',
-        onClick: expect.any(Function)
-      }
+      description: 'Request timed out'
     })
     expect(screen.getByRole('button', { name: 'Polish prompt · GPT-4o' })).toBeInTheDocument()
     expect(mocks.loggerError).not.toHaveBeenCalled()
-
-    const toast = mocks.toastError.mock.calls[0]?.[0] as { action: { onClick: () => void } }
-    toast.action.onClick()
-    expect(mocks.openSettingsTab).toHaveBeenCalledWith('/settings/model')
   })
 })

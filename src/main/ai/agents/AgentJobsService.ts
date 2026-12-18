@@ -100,7 +100,7 @@ function readAgentTaskJobInputTemplate(value: unknown): AgentTaskJobInputTemplat
  */
 @Injectable('AgentJobsService')
 @ServicePhase(Phase.WhenReady)
-@DependsOn(['JobManager', 'NotificationService'])
+@DependsOn(['JobManager'])
 export class AgentJobsService extends BaseService {
   private readonly taskLocks = new KeyedMutex()
 

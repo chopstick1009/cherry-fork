@@ -1,6 +1,5 @@
 import { tmpdir } from 'node:os'
 
-import { mockNotificationService } from '@test-mocks/main/application'
 import { MockMainCacheServiceExport, MockMainCacheServiceUtils } from '@test-mocks/main/CacheService'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,7 +8,6 @@ import { SchedulerService } from '@main/core/scheduler/SchedulerService'
 import type * as LegacyFile from '@main/utils/legacyFile'
 
 import { AutoBackupService } from '../AutoBackupService'
-import { runManualBackup } from '../backupNotifications'
 import type * as BackupModule from '../LegacyBackupManager'
 import { BackupActiveWritersError, BackupOperationBusyError, legacyBackupManager } from '../LegacyBackupManager'
 
@@ -19,7 +17,6 @@ const mocks = vi.hoisted(() => ({
   applicationGet: vi.fn(),
   applicationGetPath: vi.fn((key: string) => (key === 'app.userdata' ? '/mock/userData' : '/mock/install')),
   broadcastToType: vi.fn(),
-  decryptToken: vi.fn(async () => ({ username: 'user', access_token: 'token' })),
   hasWritePermission: vi.fn(async () => true),
   backupToLocalDir: vi
     .fn<
@@ -30,21 +27,7 @@ const mocks = vi.hoisted(() => ({
         signal?: AbortSignal
       ) => Promise<{ result: string; cleanupError: Error | null }>
     >()
-    .mockResolvedValue({ result: '/backups/test.zip', cleanupError: null }),
-  backupToS3: vi
-    .fn<
-      (event: unknown, config: unknown, signal?: AbortSignal) => Promise<{ result: object; cleanupError: Error | null }>
-    >()
-    .mockResolvedValue({ result: {}, cleanupError: null }),
-  backupToWebdav: vi
-    .fn<
-      (
-        event: unknown,
-        config: unknown,
-        signal?: AbortSignal
-      ) => Promise<{ result: boolean; cleanupError: Error | null }>
-    >()
-    .mockResolvedValue({ result: true, cleanupError: null })
+    .mockResolvedValue({ result: '/backups/test.zip', cleanupError: null })
 }))
 
 vi.mock('@application', () => ({ application: { get: mocks.applicationGet, getPath: mocks.applicationGetPath } }))
@@ -60,8 +43,6 @@ vi.mock('@main/utils/legacyFile', async (importOriginal) => ({
   hasWritePermission: mocks.hasWritePermission
 }))
 
-vi.mock('../nutstore/NutstoreService', () => ({ decryptToken: mocks.decryptToken }))
-
 vi.mock('../LegacyBackupManager', async () => {
   const { classifyBackupFailure } = await vi.importActual<typeof BackupModule>('../LegacyBackupManager')
   return {
@@ -69,44 +50,17 @@ vi.mock('../LegacyBackupManager', async () => {
     BackupActiveWritersError: mocks.BackupActiveWritersError,
     BackupOperationBusyError: mocks.BackupOperationBusyError,
     legacyBackupManager: {
-      backupToLocalDir: mocks.backupToLocalDir,
-      backupToS3: mocks.backupToS3,
-      backupToWebdav: mocks.backupToWebdav
+      backupToLocalDir: mocks.backupToLocalDir
     }
   }
 })
 
 const enabledPreferences: Record<string, unknown> = {
-  'data.backup.webdav.auto_sync': true,
-  'data.backup.webdav.host': 'https://example.com/dav',
-  'data.backup.webdav.user': 'user',
-  'data.backup.webdav.pass': 'pass',
-  'data.backup.webdav.path': '/backups',
-  'data.backup.webdav.max_backups': 0,
-  'data.backup.webdav.skip_backup_file': false,
-  'data.backup.webdav.disable_stream': false,
-  'data.backup.webdav.sync_interval': 1,
-  'data.backup.s3.auto_sync': true,
-  'data.backup.s3.endpoint': 'https://s3.example.com',
-  'data.backup.s3.region': 'region',
-  'data.backup.s3.bucket': 'bucket',
-  'data.backup.s3.access_key_id': 'key',
-  'data.backup.s3.secret_access_key': 'secret',
-  'data.backup.s3.root': '/backups',
-  'data.backup.s3.max_backups': 0,
-  'data.backup.s3.skip_backup_file': false,
-  'data.backup.s3.sync_interval': 1,
   'data.backup.local.auto_sync': true,
   'data.backup.local.dir': tmpdir(),
   'data.backup.local.max_backups': 0,
   'data.backup.local.skip_backup_file': false,
-  'data.backup.local.sync_interval': 1,
-  'data.backup.nutstore.auto_sync': true,
-  'data.backup.nutstore.token': 'encrypted-token',
-  'data.backup.nutstore.path': '/backups',
-  'data.backup.nutstore.max_backups': 0,
-  'data.backup.nutstore.skip_backup_file': false,
-  'data.backup.nutstore.sync_interval': 1
+  'data.backup.local.sync_interval': 1
 }
 
 describe('AutoBackupService', () => {
@@ -137,7 +91,6 @@ describe('AutoBackupService', () => {
       if (name === 'SchedulerService') return scheduler
       if (name === 'CacheService') return MockMainCacheServiceExport.cacheService
       if (name === 'IpcApiService') return { broadcastToType: mocks.broadcastToType }
-      if (name === 'NotificationService') return mockNotificationService
       throw new Error(`Unexpected service: ${name}`)
     })
 
@@ -159,49 +112,9 @@ describe('AutoBackupService', () => {
     preferenceListener?.(key, value, oldValue)
   }
 
-  it('records automatic backup results independently of renderer delivery', async () => {
-    await vi.advanceTimersByTimeAsync(60_000)
-    const records = mockNotificationService.publish.mock.calls.map(([record]) => record)
-    expect(records).toHaveLength(4)
-    expect(records).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          category: 'system',
-          kind: 'backup-success',
-          target: { kind: 'settings', tab: 'data' }
-        })
-      ])
-    )
-    expect(new Set(records.map((record) => record.eventKey)).size).toBe(4)
-  })
-
-  it('preserves manual backup outcomes while recording success, cleanup warning, and failure', async () => {
-    const result = { result: '/backups/saved.zip', cleanupError: null }
-    await expect(runManualBackup(async () => result)).resolves.toBe(result)
-    const warning = { result: '/backups/saved.zip', cleanupError: new Error('cleanup') }
-    await expect(runManualBackup(async () => warning)).resolves.toBe(warning)
-    const failure = new Error('upload failed')
-    await expect(
-      runManualBackup(async () => {
-        throw failure
-      })
-    ).rejects.toBe(failure)
-    expect(mockNotificationService.publish.mock.calls.map(([record]) => record.kind)).toEqual([
-      'backup-success',
-      'backup-warning',
-      'backup-failed'
-    ])
-  })
-
-  it('does not publish backup failure while a retry can still succeed', async () => {
-    mocks.backupToLocalDir.mockRejectedValueOnce(new Error('temporary failure'))
-    await vi.advanceTimersByTimeAsync(60_000)
-    expect(mockNotificationService.publish.mock.calls.map(([record]) => record.kind)).not.toContain('backup-failed')
-    await vi.advanceTimersByTimeAsync(7_000)
-    const records = mockNotificationService.publish.mock.calls.map(([record]) => record)
-    expect(records).toHaveLength(4)
-    expect(records.every((record) => record.kind === 'backup-success')).toBe(true)
-  })
+  const setLastAttemptTimes = (value: Record<string, number | null>) => {
+    MockMainCacheServiceExport.cacheService.setPersist('backup.auto_sync.last_attempt_times', value)
+  }
 
   const recreateService = async () => {
     await service._doStop()
@@ -217,85 +130,61 @@ describe('AutoBackupService', () => {
 
   it('waits one full interval before the first automatic backup after application startup', async () => {
     await vi.advanceTimersByTimeAsync(59_000)
-    expect(legacyBackupManager.backupToWebdav).not.toHaveBeenCalled()
-    expect(legacyBackupManager.backupToS3).not.toHaveBeenCalled()
     expect(legacyBackupManager.backupToLocalDir).not.toHaveBeenCalled()
-    expect(mocks.decryptToken).not.toHaveBeenCalled()
 
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(legacyBackupManager.backupToWebdav).toHaveBeenCalledTimes(2)
-    expect(legacyBackupManager.backupToS3).toHaveBeenCalledOnce()
     expect(legacyBackupManager.backupToLocalDir).toHaveBeenCalledOnce()
-    expect(mocks.decryptToken).toHaveBeenCalledOnce()
   })
 
   it('preserves a remaining interval that is longer than the startup grace period', async () => {
-    setPreference('data.backup.webdav.sync_interval', 5)
-    setPreference('data.backup.s3.auto_sync', false)
-    setPreference('data.backup.local.auto_sync', false)
-    setPreference('data.backup.nutstore.auto_sync', false)
-    MockMainCacheServiceExport.cacheService.setPersist('backup.auto_sync.last_attempt_times', {
-      webdav: Date.now() - 3.5 * 60_000,
-      s3: null,
-      local: null,
-      nutstore: null
-    })
+    setPreference('data.backup.local.sync_interval', 5)
+    setLastAttemptTimes({ local: Date.now() - 3.5 * 60_000 })
     await recreateService()
 
     await vi.advanceTimersByTimeAsync(89_999)
-    expect(legacyBackupManager.backupToWebdav).not.toHaveBeenCalled()
+    expect(legacyBackupManager.backupToLocalDir).not.toHaveBeenCalled()
 
     await vi.advanceTimersByTimeAsync(1)
-    expect(legacyBackupManager.backupToWebdav).toHaveBeenCalledOnce()
+    expect(legacyBackupManager.backupToLocalDir).toHaveBeenCalledOnce()
   })
 
   it('schedules from a manual completion when automatic backup is enabled later', async () => {
-    setPreference('data.backup.webdav.auto_sync', false)
-    setPreference('data.backup.s3.auto_sync', false)
     setPreference('data.backup.local.auto_sync', false)
-    setPreference('data.backup.nutstore.auto_sync', false)
 
-    service.recordManualBackupCompletion('webdav')
+    service.recordManualBackupCompletion('local')
     await vi.advanceTimersByTimeAsync(30_000)
     await recreateService()
-    setPreference('data.backup.webdav.auto_sync', true)
+    setPreference('data.backup.local.auto_sync', true)
 
     await vi.advanceTimersByTimeAsync(29_000)
-    expect(legacyBackupManager.backupToWebdav).not.toHaveBeenCalled()
+    expect(legacyBackupManager.backupToLocalDir).not.toHaveBeenCalled()
 
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(legacyBackupManager.backupToWebdav).toHaveBeenCalledOnce()
+    expect(legacyBackupManager.backupToLocalDir).toHaveBeenCalledOnce()
   })
 
   it('does not reschedule after automatic backup is disabled during an upload', async () => {
-    setPreference('data.backup.s3.auto_sync', false)
-    setPreference('data.backup.local.auto_sync', false)
-    setPreference('data.backup.nutstore.auto_sync', false)
-
     let finishBackup: (() => void) | undefined
-    mocks.backupToWebdav.mockImplementationOnce(
+    mocks.backupToLocalDir.mockImplementationOnce(
       () =>
-        new Promise<{ result: boolean; cleanupError: null }>((resolve) => {
-          finishBackup = () => resolve({ result: true, cleanupError: null })
+        new Promise<{ result: string; cleanupError: null }>((resolve) => {
+          finishBackup = () => resolve({ result: '/backups/test.zip', cleanupError: null })
         })
     )
 
     await vi.advanceTimersByTimeAsync(60_000)
-    expect(mocks.backupToWebdav).toHaveBeenCalledOnce()
+    expect(mocks.backupToLocalDir).toHaveBeenCalledOnce()
 
-    setPreference('data.backup.webdav.auto_sync', false)
+    setPreference('data.backup.local.auto_sync', false)
     finishBackup?.()
     vi.runAllTicks()
     await vi.advanceTimersByTimeAsync(5 * 60_000)
 
-    expect(mocks.backupToWebdav).toHaveBeenCalledOnce()
-    expect(scheduler.has('auto-backup:webdav')).toBe(false)
+    expect(mocks.backupToLocalDir).toHaveBeenCalledOnce()
+    expect(scheduler.has('auto-backup:local')).toBe(false)
   })
 
   it('rejects a local backup directory inside application data before creating a backup', async () => {
-    setPreference('data.backup.webdav.auto_sync', false)
-    setPreference('data.backup.s3.auto_sync', false)
-    setPreference('data.backup.nutstore.auto_sync', false)
     setPreference('data.backup.local.dir', '/mock/userData/partial-path')
 
     await vi.advanceTimersByTimeAsync(60_000)
@@ -308,9 +197,6 @@ describe('AutoBackupService', () => {
     '/mock/userData/..backup',
     ...(process.platform === 'darwin' || process.platform === 'win32' ? ['/MOCK/USERDATA/backups'] : [])
   ])('rejects %s as a local backup directory', async (directory) => {
-    setPreference('data.backup.webdav.auto_sync', false)
-    setPreference('data.backup.s3.auto_sync', false)
-    setPreference('data.backup.nutstore.auto_sync', false)
     setPreference('data.backup.local.dir', directory)
 
     await vi.advanceTimersByTimeAsync(60_000)
@@ -319,9 +205,6 @@ describe('AutoBackupService', () => {
   })
 
   it('warns without uploading again when old backup cleanup fails', async () => {
-    setPreference('data.backup.webdav.auto_sync', false)
-    setPreference('data.backup.s3.auto_sync', false)
-    setPreference('data.backup.nutstore.auto_sync', false)
     preferences['data.backup.local.max_backups'] = 1
     mocks.backupToLocalDir.mockResolvedValueOnce({
       result: '/backups/test.zip',
@@ -345,14 +228,10 @@ describe('AutoBackupService', () => {
   })
 
   it('aborts an active automatic backup while stopping', async () => {
-    setPreference('data.backup.s3.auto_sync', false)
-    setPreference('data.backup.local.auto_sync', false)
-    setPreference('data.backup.nutstore.auto_sync', false)
-
     let uploadSignal: AbortSignal | undefined
-    mocks.backupToWebdav.mockImplementationOnce(
-      (_event, _config, signal) =>
-        new Promise<{ result: boolean; cleanupError: null }>((_resolve, reject) => {
+    mocks.backupToLocalDir.mockImplementationOnce(
+      (_event, _fileName, _config, signal) =>
+        new Promise<{ result: string; cleanupError: null }>((_resolve, reject) => {
           uploadSignal = signal
           signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
         })
@@ -365,46 +244,37 @@ describe('AutoBackupService', () => {
   })
 
   it('preserves a busy-operation postponement after the service is recreated', async () => {
-    setPreference('data.backup.s3.auto_sync', false)
-    setPreference('data.backup.local.auto_sync', false)
-    setPreference('data.backup.nutstore.auto_sync', false)
-    mocks.backupToWebdav.mockRejectedValueOnce(new BackupOperationBusyError())
+    mocks.backupToLocalDir.mockRejectedValueOnce(new BackupOperationBusyError())
 
     await vi.advanceTimersByTimeAsync(60_000)
-    expect(mocks.backupToWebdav).toHaveBeenCalledOnce()
+    expect(mocks.backupToLocalDir).toHaveBeenCalledOnce()
 
     await vi.advanceTimersByTimeAsync(30_000)
     await recreateService()
     await vi.advanceTimersByTimeAsync(59_000)
-    expect(mocks.backupToWebdav).toHaveBeenCalledOnce()
+    expect(mocks.backupToLocalDir).toHaveBeenCalledOnce()
 
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(mocks.backupToWebdav).toHaveBeenCalledTimes(2)
+    expect(mocks.backupToLocalDir).toHaveBeenCalledTimes(2)
   })
 
   it('postpones automatic backup while data writers are active without exhausting retries', async () => {
-    setPreference('data.backup.s3.auto_sync', false)
-    setPreference('data.backup.local.auto_sync', false)
-    setPreference('data.backup.nutstore.auto_sync', false)
-    mocks.backupToWebdav.mockRejectedValue(new BackupActiveWritersError())
+    mocks.backupToLocalDir.mockRejectedValue(new BackupActiveWritersError())
 
     await vi.advanceTimersByTimeAsync(60_000 + 30_000 + 30_000 + 30_000)
 
-    expect(mocks.backupToWebdav).toHaveBeenCalledTimes(4)
+    expect(mocks.backupToLocalDir).toHaveBeenCalledTimes(4)
     expect(mocks.broadcastToType).not.toHaveBeenCalledWith(
       expect.anything(),
       'backup.auto_sync_state_changed',
-      expect.objectContaining({ type: 'webdav', status: 'failed' })
+      expect.objectContaining({ type: 'local', status: 'failed' })
     )
     expect(service.getStateSnapshot().pendingNotifications).toEqual([])
   })
 
   it('preserves ordinary retry count when alternating with active writer blocks', async () => {
-    setPreference('data.backup.s3.auto_sync', false)
-    setPreference('data.backup.local.auto_sync', false)
-    setPreference('data.backup.nutstore.auto_sync', false)
-    const backupError = new Error('WebDAV automatic backup failed')
-    mocks.backupToWebdav
+    const backupError = new Error('Local automatic backup failed')
+    mocks.backupToLocalDir
       .mockRejectedValueOnce(backupError)
       .mockRejectedValueOnce(new BackupActiveWritersError())
       .mockRejectedValueOnce(backupError)
@@ -415,109 +285,60 @@ describe('AutoBackupService', () => {
 
     await vi.advanceTimersByTimeAsync(211_000)
 
-    expect(mocks.backupToWebdav).toHaveBeenCalledTimes(7)
+    expect(mocks.backupToLocalDir).toHaveBeenCalledTimes(7)
     expect(mocks.broadcastToType).toHaveBeenCalledWith(
       expect.anything(),
       'backup.auto_sync_state_changed',
-      expect.objectContaining({ type: 'webdav', status: 'failed', errorMessage: 'WebDAV automatic backup failed' })
+      expect.objectContaining({ type: 'local', status: 'failed', errorMessage: 'Local automatic backup failed' })
     )
   })
 
   it('starts automatic backup after active data writers clear', async () => {
-    setPreference('data.backup.s3.auto_sync', false)
-    setPreference('data.backup.local.auto_sync', false)
-    setPreference('data.backup.nutstore.auto_sync', false)
-    mocks.backupToWebdav
+    mocks.backupToLocalDir
       .mockRejectedValueOnce(new BackupActiveWritersError())
       .mockRejectedValueOnce(new BackupActiveWritersError())
-      .mockResolvedValueOnce({ result: true, cleanupError: null })
+      .mockResolvedValueOnce({ result: '/backups/test.zip', cleanupError: null })
 
     await vi.advanceTimersByTimeAsync(60_000 + 30_000 + 30_000)
 
-    expect(mocks.backupToWebdav).toHaveBeenCalledTimes(3)
+    expect(mocks.backupToLocalDir).toHaveBeenCalledTimes(3)
     expect(mocks.broadcastToType).toHaveBeenCalledWith(
       expect.anything(),
       'backup.auto_sync_state_changed',
-      expect.objectContaining({ type: 'webdav', status: 'succeeded' })
+      expect.objectContaining({ type: 'local', status: 'succeeded' })
     )
     expect(mocks.broadcastToType).not.toHaveBeenCalledWith(
       expect.anything(),
       'backup.auto_sync_state_changed',
-      expect.objectContaining({ type: 'webdav', status: 'failed' })
+      expect.objectContaining({ type: 'local', status: 'failed' })
     )
-  })
-
-  it('reports a size rejection once without retrying the same WebDAV upload', async () => {
-    setPreference('data.backup.s3.auto_sync', false)
-    setPreference('data.backup.local.auto_sync', false)
-    setPreference('data.backup.nutstore.auto_sync', false)
-    mocks.backupToWebdav.mockRejectedValue(new Error('BACKUP_WEBDAV_TOO_LARGE: HTTP 413'))
-
-    await vi.advanceTimersByTimeAsync(60_000 + 59_000)
-
-    expect(mocks.backupToWebdav).toHaveBeenCalledTimes(1)
-    expect(service.getStateSnapshot().pendingNotifications).toEqual([
-      expect.objectContaining({ type: 'webdav', status: 'failed', errorMessage: 'BACKUP_WEBDAV_TOO_LARGE: HTTP 413' })
-    ])
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(mocks.backupToWebdav).toHaveBeenCalledTimes(2)
   })
 
   it('emits one failure after the retry budget is exhausted for non-transient errors', async () => {
-    setPreference('data.backup.s3.auto_sync', false)
-    setPreference('data.backup.local.auto_sync', false)
-    setPreference('data.backup.nutstore.auto_sync', false)
-    mocks.backupToWebdav.mockRejectedValue(new Error('WebDAV automatic backup failed'))
+    mocks.backupToLocalDir.mockRejectedValue(new Error('Local automatic backup failed'))
 
     await vi.advanceTimersByTimeAsync(60_000 + 7_000 + 17_000 + 37_000)
 
-    expect(mocks.backupToWebdav).toHaveBeenCalledTimes(4)
+    expect(mocks.backupToLocalDir).toHaveBeenCalledTimes(4)
     expect(mocks.broadcastToType).toHaveBeenCalledWith(
       expect.anything(),
       'backup.auto_sync_state_changed',
-      expect.objectContaining({ type: 'webdav', status: 'failed', errorMessage: 'WebDAV automatic backup failed' })
+      expect.objectContaining({ type: 'local', status: 'failed', errorMessage: 'Local automatic backup failed' })
     )
 
     const failure = service.getStateSnapshot().pendingNotifications[0]
-    expect(failure).toMatchObject({ type: 'webdav', status: 'failed' })
+    expect(failure).toMatchObject({ type: 'local', status: 'failed' })
     service.acknowledgeNotification(failure.type, failure.id)
     expect(service.getStateSnapshot().pendingNotifications).toEqual([])
   })
 
-  it('publishes the latest state per backup type', () => {
-    ;(service as any).emit({ type: 'webdav', status: 'succeeded', timestamp: 123 })
-    ;(service as any).emit({ type: 'webdav', status: 'running' })
+  it('publishes the latest state for local backup', () => {
+    ;(service as any).emit({ type: 'local', status: 'succeeded', timestamp: 123 })
+    ;(service as any).emit({ type: 'local', status: 'running' })
 
-    expect(MockMainCacheServiceExport.cacheService.getShared('backup.auto_sync.state.webdav')).toMatchObject({
-      type: 'webdav',
+    expect(MockMainCacheServiceExport.cacheService.getShared('backup.auto_sync.state.local')).toMatchObject({
+      type: 'local',
       status: 'running'
     })
-  })
-
-  it('forwards data.backup.webdav.allow_self_signed_tls into the backup config', async () => {
-    preferences['data.backup.webdav.allow_self_signed_tls'] = true
-    await recreateService()
-    await vi.advanceTimersByTimeAsync(61_000)
-
-    expect(legacyBackupManager.backupToWebdav).toHaveBeenCalled()
-    // Both webdav and nutstore schedules hit backupToWebdav; select by host,
-    // not by call order.
-    const config = vi
-      .mocked(legacyBackupManager.backupToWebdav)
-      .mock.calls.map(([, callConfig]) => callConfig as { webdavHost?: string; allowSelfSignedTls?: boolean })
-      .find((callConfig) => callConfig.webdavHost === 'https://example.com/dav')
-    expect(config?.allowSelfSignedTls).toBe(true)
-  })
-
-  it('defaults the flag to false in the config when the preference is unset (fail-closed)', async () => {
-    delete preferences['data.backup.webdav.allow_self_signed_tls']
-    await recreateService()
-    await vi.advanceTimersByTimeAsync(61_000)
-
-    const config = vi
-      .mocked(legacyBackupManager.backupToWebdav)
-      .mock.calls.map(([, callConfig]) => callConfig as { webdavHost?: string; allowSelfSignedTls?: boolean })
-      .find((callConfig) => callConfig.webdavHost === 'https://example.com/dav')
-    expect(config?.allowSelfSignedTls).toBe(false)
   })
 })

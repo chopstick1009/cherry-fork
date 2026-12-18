@@ -30,7 +30,6 @@ import { localModelHandlers } from './localModel'
 import { mcpHandlers } from './mcp'
 import { miniAppHandlers } from './miniApp'
 import { navigationHandlers } from './navigation'
-import { notificationHandlers } from './notification'
 import { oauthHandlers } from './oauth'
 import { openclawHandlers } from './openclaw'
 import { ovmsHandlers } from './ovms'
@@ -43,7 +42,6 @@ import { quickAssistantHandlers } from './quickAssistant'
 import { screenshotHandlers } from './screenshot'
 import { screenshotChatHandlers } from './screenshotChat'
 import { selectionHandlers } from './selection'
-import { skillHandlers } from './skill'
 import { systemHandlers } from './system'
 import { tabHandlers } from './tab'
 import { toolResultHandlers } from './toolResult'
@@ -93,7 +91,6 @@ export const ipcHandlers: IpcHandlersFor<IpcRequestSchemas> = {
   ...mcpHandlers,
   ...miniAppHandlers,
   ...navigationHandlers,
-  ...notificationHandlers,
   ...oauthHandlers,
   ...openclawHandlers,
   ...ovmsHandlers,
@@ -107,7 +104,6 @@ export const ipcHandlers: IpcHandlersFor<IpcRequestSchemas> = {
   ...screenshotHandlers,
   ...screenshotChatHandlers,
   ...selectionHandlers,
-  ...skillHandlers,
   ...systemHandlers,
   ...tabHandlers,
   ...translateHandlers,

@@ -2531,8 +2531,8 @@ describe('assistant automation tool selection', () => {
   const expectDescription = (description: string | undefined, browser: boolean, computer: boolean) => {
     expect(description).toBeDefined()
     for (const [enabled, fragments] of [
-      [browser, ['cherry-browser', 'browser.getTab(', 'browser.documentation()']],
-      [computer, ['cherry-computer', 'computer.getApp(', 'computer.documentation()']]
+      [browser, ['browser.getTab(', 'browser.documentation()']],
+      [computer, ['computer.getApp(', 'computer.documentation()']]
     ] as const) {
       for (const fragment of fragments) {
         expect(description!.split(fragment).length - 1).toBe(enabled ? 1 : 0)
@@ -2550,7 +2550,7 @@ describe('assistant automation tool selection', () => {
       expect(description!.split(fragment).length - 1).toBe(1)
     }
     if (browser && computer) {
-      expect(description!.indexOf('cherry-browser')).toBeLessThan(description!.indexOf('cherry-computer'))
+      expect(description!.indexOf('browser.getTab(')).toBeLessThan(description!.indexOf('computer.getApp('))
     }
   }
   const expectNeutral = (description: string) => {

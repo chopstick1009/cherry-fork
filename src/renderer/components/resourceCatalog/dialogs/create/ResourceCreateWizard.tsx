@@ -6,7 +6,6 @@ import { Button, Dialog, DialogContent, DialogTitle, Form, MenuItem, ScrollArea 
 import { cn } from '@cherrystudio/ui/lib/utils'
 import { type ModelSelectorFilter } from '@renderer/components/ModelSelector'
 import { useAgentModelFilter } from '@renderer/hooks/agent/useAgentModelFilter'
-import { useIsCherryCloudModelSelectable } from '@renderer/hooks/cherryCloud/useIsCherryCloudModelSelectable'
 import { useDefaultModel, useModels } from '@renderer/hooks/useModel'
 import { useProviderById } from '@renderer/hooks/useProvider'
 import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
@@ -19,7 +18,6 @@ import {
   resourceDialogTitleClassName
 } from '../components/EditDialogShared'
 import { BasicInfoStep } from './steps/BasicInfoStep'
-import { CapabilityStep } from './steps/CapabilityStep'
 import { KnowledgeStep } from './steps/KnowledgeStep'
 import { SystemPromptStep } from './steps/SystemPromptStep'
 import type { ResourceCreateWizardFormValues, ResourceCreateWizardKind, ResourceCreateWizardValues } from './types'
@@ -38,7 +36,7 @@ type ResourceCreateWizardProps = {
   initialValues?: Partial<Pick<ResourceCreateWizardFormValues, 'name' | 'description' | 'avatar' | 'prompt'>>
 }
 
-type StepId = 'basic' | 'system-prompt' | 'knowledge' | 'capability'
+type StepId = 'basic' | 'system-prompt' | 'knowledge'
 
 /** The avatar a brand-new resource starts with — exported so callers can preview what they'd create. */
 export function getResourceCreateDefaultAvatar(kind: ResourceCreateWizardKind) {
@@ -60,7 +58,6 @@ function getDefaultValues(
     modelId: null,
     prompt: '',
     knowledgeBaseIds: [],
-    skillIds: [],
     ...initialValues
   }
 }
@@ -123,8 +120,8 @@ function WizardFooter({
 
 /**
  * Stepped create flow shared by assistant + agent. Steps 1–2 (basic info,
- * System Prompt) are identical across kinds; agents then configure skills before
- * both kinds configure knowledge bases. A left rail tracks step progress
+ * System Prompt) are identical across kinds; both kinds then configure knowledge
+ * bases. A left rail tracks step progress
  * (completed and current steps keep their numbers); the right pane swaps the active
  * step's form as the footer drives navigation. One form collects every field
  * and hands the validated payload to `onSubmit`. Replaces the former
@@ -151,7 +148,6 @@ export function ResourceCreateWizard({
   const agentType = form.watch('agentType')
   const agentModelFilter = useAgentModelFilter(kind === 'agent' ? agentType : undefined)
   const activeModelFilter = kind === 'agent' ? agentModelFilter : modelFilter
-  const isModelSelectable = useIsCherryCloudModelSelectable({ includeAgentOnlyModels: kind === 'agent', enabled: open })
   const { models: availableModels } = useModels({ enabled: true }, { fetchEnabled: open })
   const { defaultModel } = useDefaultModel({ enabled: open })
   const { provider: defaultModelProvider } = useProviderById(open ? defaultModel?.providerId : undefined)
@@ -160,8 +156,7 @@ export function ResourceCreateWizard({
     defaultModel?.isEnabled &&
     availableModels.some((model) => model.id === defaultModel.id) &&
     defaultModelProvider?.isEnabled &&
-    (!activeModelFilter || activeModelFilter(defaultModel, defaultModelProvider)) &&
-    isModelSelectable(defaultModel)
+    (!activeModelFilter || activeModelFilter(defaultModel, defaultModelProvider))
       ? defaultModel.id
       : null
   const autoSelectedDefaultModelIdRef = useRef<UniqueModelId | null>(null)
@@ -186,9 +181,8 @@ export function ResourceCreateWizard({
     const knowledge = { id: 'knowledge' as const, label: t('library.config.dialogs.create.step.knowledge') }
     if (kind === 'assistant') return [basic, systemPrompt, knowledge]
 
-    const capability = { id: 'capability' as const, label: t('library.config.dialogs.create.step.capability') }
     const caps = AGENT_RUNTIME_CAPABILITIES[agentType]
-    return [basic, systemPrompt, ...(caps.skills ? [capability] : []), ...(caps.knowledgeBases ? [knowledge] : [])]
+    return [basic, systemPrompt, ...(caps.knowledgeBases ? [knowledge] : [])]
   }, [agentType, kind, t])
 
   useEffect(() => {
@@ -308,8 +302,7 @@ export function ResourceCreateWizard({
         modelId: values.modelId,
         description: values.description.trim(),
         prompt: values.prompt.trim(),
-        knowledgeBaseIds: values.knowledgeBaseIds,
-        skillIds: values.skillIds
+        knowledgeBaseIds: values.knowledgeBaseIds
       })
     } catch (error) {
       const message =
@@ -408,9 +401,6 @@ export function ResourceCreateWizard({
                 ) : null}
                 {currentStep.id === 'knowledge' ? (
                   <KnowledgeStep form={form} isSubmitting={submitting} portalContainer={dialogContentElement} />
-                ) : null}
-                {currentStep.id === 'capability' ? (
-                  <CapabilityStep form={form} portalContainer={dialogContentElement} />
                 ) : null}
               </ScrollArea>
             </div>

@@ -28,7 +28,7 @@ export function assertZipEntriesWithin(entryNames: string[], baseDir: string): v
  * depend on the platform and on which entry was written last. Colliding archives are rejected
  * rather than resolved: there is no correct entry to keep.
  *
- * @param subject - What holds the paths, named in the error (e.g. `Skill`, `MCP package`)
+ * @param subject - What holds the paths, named in the error (e.g. `MCP package`)
  * @throws Error naming the two colliding paths
  */
 export function assertNoFoldedPathCollisions(paths: readonly string[], subject = 'Archive'): void {

@@ -249,12 +249,7 @@ export function buildPathRegistry() {
 
     // Agents
     'feature.agents.command_parser_assets': path.join(app.getAppPath(), 'out', 'main', 'assets', 'command-parsers'),
-    'feature.code_cli.skills.builtin': path.join(appRootResources, 'code-cli-skills'), // conditional Code Mate skill templates (read-only)
-    'feature.agents.skills.builtin': path.join(appRootResources, 'skills'), // bundled skill templates (read-only)
-    'feature.agents.skills': path.join(appUserDataData, 'Skills'), // installed skills storage
-    'feature.agents.skills.install.temp': path.join(appTemp, 'skill-install'),
     'feature.agents.claude.root': path.join(appUserDataData, 'Agents', '.claude'), // v1 userData/.claude is copied here during v2 migration
-    'feature.agents.claude.skills': path.join(appUserDataData, 'Agents', '.claude', 'skills'), // symlinks → feature.agents.skills
     // Claude Code's own session transcripts under Cherry's config dir. A registry key
     // (not a joined path) so the orphan sweep can never be pointed at the user's ~/.claude.
     'feature.agents.claude.projects': path.join(appUserDataData, 'Agents', '.claude', 'projects'),
@@ -363,7 +358,6 @@ export function buildPathRegistry() {
     'v1.agents.claude': path.join(appUserData, '.claude'),
 
     // -- F. external.* — third-party tool paths (Cherry reads/writes, does NOT own) --
-    'external.agents.skills': path.join(sysHome, '.agents', 'skills'),
     'external.claude.config': path.join(sysHome, '.claude'),
     'external.browser.chrome': isMac
       ? path.join(sysHome, 'Library/Application Support/Google/Chrome')
@@ -476,10 +470,8 @@ const NO_ENSURE = [
   'feature.pdfjs.cmaps',
   'feature.pdfjs.standard_fonts',
   'feature.webview.preload_file',
-  'feature.code_cli.skills.builtin',
   'feature.agents.builtin',
   'feature.agents.assistant.manifest.file',
-  'feature.agents.skills.builtin',
   'feature.mini_app.builtin',
   'feature.binary.data.uv_cache',
   // AgentSessionService stores this path through DataApi. The runtime creates

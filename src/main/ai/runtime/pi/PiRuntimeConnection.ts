@@ -169,7 +169,6 @@ export class PiRuntimeConnection implements AgentRuntimeConnection {
     const sessionDir = application.getPath('feature.agents.pi.sessions')
     const shellPath = resolvePiShellPath()
     const loginPathPrefix = buildPiLoginPathPrefix(getPathFromEnvironment(await getShellEnv()))
-    const additionalSkillPaths = [...initialSnapshot.additionalSkillPaths]
     const agentDataPath = await ensureAgentDataDirectory(application.getPath('feature.agents.data'), agent.id)
     const linkedChannel = initialSnapshot.linkedChannel
     const knowledgeBaseScope = resolveKnowledgeBaseScope(agent.knowledgeBaseIds, this.input.knowledgeBaseIds)
@@ -205,7 +204,7 @@ export class PiRuntimeConnection implements AgentRuntimeConnection {
       getPermissionMode: () => this.permissionMode,
       builtinRole: agent.configuration?.builtin_role,
       isDisabled: (toolName: string) => this.isToolDisabled(toolName),
-      additionalReadOnlyRoots: [...additionalSkillPaths, application.getPath('feature.agents.outputs')],
+      additionalReadOnlyRoots: [application.getPath('feature.agents.outputs')],
       // Approval follows the mounted server set; disabledTools still blocks at fire-time.
       autoApprovedTools: new Set(
         mountedPolicies
@@ -342,7 +341,6 @@ export class PiRuntimeConnection implements AgentRuntimeConnection {
       systemPrompt: prompt.base.kind === 'custom' ? prompt.base.content : undefined,
       appendSystemPrompt: prompt.append ? [prompt.append] : [],
       contextFiles: true,
-      skillPaths: additionalSkillPaths,
       builtinTools: ['read', 'bash', 'edit', 'write', ...(process.platform === 'win32' ? ['powershell'] : [])],
       tools: managedShellTools,
       excludeTools: [...this.disabledTools],

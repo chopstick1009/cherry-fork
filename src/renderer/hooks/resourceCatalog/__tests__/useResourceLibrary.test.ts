@@ -6,7 +6,6 @@ import { useResourceLibrary } from '../useResourceLibrary'
 const mocks = vi.hoisted(() => ({
   useAssistantList: vi.fn(),
   useAgentList: vi.fn(),
-  useSkillList: vi.fn(),
   usePromptList: vi.fn(),
   useGroups: vi.fn()
 }))
@@ -20,12 +19,6 @@ vi.mock('@renderer/hooks/resourceCatalog/assistantAdapter', () => ({
 vi.mock('@renderer/hooks/resourceCatalog/agentAdapter', () => ({
   agentAdapter: {
     useList: mocks.useAgentList
-  }
-}))
-
-vi.mock('@renderer/hooks/resourceCatalog/skillAdapter', () => ({
-  skillAdapter: {
-    useList: mocks.useSkillList
   }
 }))
 
@@ -89,28 +82,11 @@ const agentListItem = {
   updatedAt: '2026-04-27T00:00:00.000Z'
 }
 
-const skillListItem = {
-  id: 'skill-1',
-  name: '网页摘要',
-  description: '自动提取网页核心内容',
-  folderName: 'web-summary',
-  source: 'marketplace',
-  sourceUrl: null,
-  namespace: null,
-  author: null,
-  sourceTags: [],
-  contentHash: 'hash',
-  isEnabled: false,
-  createdAt: '2026-04-27T00:00:00.000Z',
-  updatedAt: '2026-04-27T00:00:00.000Z'
-}
-
 describe('useResourceLibrary', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.useAssistantList.mockReturnValue(listResult([]))
     mocks.useAgentList.mockReturnValue(listResult([]))
-    mocks.useSkillList.mockReturnValue(listResult([]))
     mocks.usePromptList.mockReturnValue(listResult([]))
     mocks.useGroups.mockReturnValue({
       groups: [],
@@ -197,27 +173,6 @@ describe('useResourceLibrary', () => {
     const { result } = renderResourceLibrary({ resourceType: 'agent' })
 
     expect(result.current.allResources[0]?.model).toBeUndefined()
-  })
-
-  it('passes skill search to the backend and ignores activeGroupId', () => {
-    mocks.useSkillList.mockReturnValue(
-      listResult([
-        {
-          ...skillListItem,
-          id: 'skill-filtered',
-          description: '由 /skills 返回',
-          folderName: 'backend-filtered',
-          contentHash: 'filtered-hash'
-        }
-      ])
-    )
-
-    const { result } = renderResourceLibrary({
-      resourceType: 'skill',
-      activeGroupId: '11111111-1111-4111-8111-111111111111',
-      search: ' summary '
-    })
-    expect(result.current.resources.map((resource) => resource.id)).toEqual(['skill-filtered'])
   })
 
   it('maps prompt resources and forwards search without tag filters', () => {

@@ -23,7 +23,7 @@ await tab.getAXState()
 
 `computer.getApp(nameOrId)` returns an application proxy and emits initial AX state. Proxies retain target identity, not native resources. A new run must observe again before acting; stale Computer refs cannot survive an action. The host rechecks permission and ownership for each call, including rebinding. Browser proxies keep their exact page binding despite user selection. `browser.listTabs()` enumerates only the conversation’s pages; `browser.getTab({ tabId })` acquires one and `browser.newTab(url)` creates an independent page. Scope remains the conversation’s browser pages and authorized desktop applications.
 
-Browser actions do not automatically capture AX state. Explicit observations return bounded full trees, so internal snapshots cannot consume a model-facing diff baseline. Computer refs include an observation generation. Screenshot-only observations do not grant element refs. Computer AX output uses `tree.elements` and byte-bounded pages from one captured snapshot. `getAXState({ cursor })` consumes the next page without native recapture, revalidating the task and app lease. Actions, fresh observations and rebinding invalidate cursors; only delivered nodes receive usable refs. Native `tree.truncated` and output pagination remain separate. The JS return retains its display outline, but model output emits only structured nodes to avoid doubling the budget. Initial binding uses a smaller page to leave room for documentation; read one page per cell. Browser and Computer usage instructions are versioned in [Browser API](../../../../resources/skills/cherry-browser/references/api.md) and [Computer API](../../../../resources/skills/cherry-computer/references/api.md), emitted once per surface and available again through `documentation()`.
+Browser actions do not automatically capture AX state. Explicit observations return bounded full trees, so internal snapshots cannot consume a model-facing diff baseline. Computer refs include an observation generation. Screenshot-only observations do not grant element refs. Computer AX output uses `tree.elements` and byte-bounded pages from one captured snapshot. `getAXState({ cursor })` consumes the next page without native recapture, revalidating the task and app lease. Actions, fresh observations and rebinding invalidate cursors; only delivered nodes receive usable refs. Native `tree.truncated` and output pagination remain separate. The JS return retains its display outline, but model output emits only structured nodes to avoid doubling the budget. Initial binding uses a smaller page to leave room for documentation; read one page per cell. Browser and Computer usage instructions are versioned in [Browser API](docs/browser-api.md) and [Computer API](docs/computer-api.md), emitted once per surface and available again through `documentation()`.
 
 The pinned SDK 0.1.6 provides `perform()`, separating execution from observation. AX reads request `includeScreenshot: false`, skipping native capture rather than discarding an image after capture. SDK and native packages must use matching versions; no local checkout dependency is committed. Name resolution works for running apps; background launch is supported on macOS and waits for an accessible window. Unsupported launch on other platforms is explicit.
 
@@ -53,20 +53,16 @@ Build the SDK with `npm run sdk:build` in its workspace and build the matching n
 
 The macOS Dev bundle has a separate permission identity from the release bundle. Grant it Accessibility and Screen Recording before desktop acceptance; a successful native handshake or build does not prove those permissions.
 
-## Skill delivery and API revisions
+## REPL documentation and API revisions
 
-Bundled `cherry-browser` and `cherry-computer` skills describe task routing and
-recovery. Their `references/api.md` files are also imported by the REPL, so installed
-references and first-binding output share one source. Common execution rules live
-in `skills/repl.md`. `documentation()` re-emits both common and surface instructions;
-reset or a cleared kernel causes them to be delivered again on use. Claude and Pi
-filter these app-owned skills using the same capability policy as tool mounting.
-User-owned and workspace skills are not rewritten or filtered by these names.
+The REPL's browser and computer API references live in `docs/browser-api.md` and
+`docs/computer-api.md`, so first-binding output shares one source. Common execution
+rules live in `skills/repl.md`. `documentation()` re-emits both common and surface
+instructions; reset or a cleared kernel causes them to be delivered again on use.
 
-The existing builtin installer compares content hashes as well as app versions and
-refreshes the installed copy and mirror. Changed API bootstrap code clears old JS
-bindings before execution; the host releases previous leases and clears its document
-cache. Installing a new main-process build requires restarting Cherry.
+Changed API bootstrap code clears old JS bindings before execution; the host releases
+previous leases and clears its document cache. Installing a new main-process build
+requires restarting Cherry.
 
 `structuredContent.execution` and the assistant-only `EXECUTION` block preserve up
 to 64 recent action receipts/errors with an explicit omitted count. Failures include
@@ -84,13 +80,13 @@ lifecycle or platform behavior. CI contract tests are added but local test suite
 remain disabled at the user's request.
 
 Remaining acceptance: user stop, revoked access, target
-closure and interrupted native cleanup; output-budget recovery; multi-turn and
-per-runtime skill discovery. SDK/native 0.1.6 is published with matching package
-versions. Windows/Linux GUI behavior is not inferred from macOS.
+closure and interrupted native cleanup; output-budget recovery; multi-turn control.
+SDK/native 0.1.6 is published with matching package versions. Windows/Linux GUI
+behavior is not inferred from macOS.
 
 Tab management beyond the current conversation pane is not implemented: no tab
 inventory, explicit selection, creation, closing or cross-browser control. It requires
-BrowserSessionService ownership/lifecycle support before new REPL methods or skills
+BrowserSessionService ownership/lifecycle support before new REPL methods
 advertise it. The current interface intentionally exposes only `browser.getTab()`. Shell tabs are separate from the conversation browser pane; future tab management must first define how tabs belong to Agent sessions and how that ownership appears in both surfaces.
 
 Cold-start acceptance also exposed and fixed an SDK launch-readiness race: macOS now

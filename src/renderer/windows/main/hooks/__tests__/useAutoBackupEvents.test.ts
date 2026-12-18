@@ -27,7 +27,7 @@ beforeEach(() => {
 describe('useAutoBackupEvents', () => {
   it('toasts a failed automatic backup pushed over IPC once and acknowledges it', () => {
     renderHook(() => useAutoBackupEvents())
-    const failed: AutoBackupEvent = { id: 7, type: 's3', status: 'failed', timestamp: 1, errorMessage: 'boom' }
+    const failed: AutoBackupEvent = { id: 7, type: 'local', status: 'failed', timestamp: 1, errorMessage: 'boom' }
 
     act(() => {
       emitStateChanged?.(failed)
@@ -35,7 +35,7 @@ describe('useAutoBackupEvents', () => {
     })
 
     expect(toast.error).toHaveBeenCalledTimes(1)
-    expect(request).toHaveBeenCalledWith('backup.acknowledge_auto_sync_notification', { type: 's3', id: 7 })
+    expect(request).toHaveBeenCalledWith('backup.acknowledge_auto_sync_notification', { type: 'local', id: 7 })
   })
 
   it('loads pending notifications once per mount, not on every render', () => {

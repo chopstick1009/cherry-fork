@@ -9,19 +9,10 @@ import { type AgentConfiguration, sanitizeAgentConfiguration } from '@shared/dat
 
 const logger = loggerService.withContext('BuiltinAgentDefinition')
 
-/** Canonical Claude plugin name declared by the bundled Cherry Assistant manifest. */
-export const BUILTIN_AGENT_PLUGIN_NAME = 'cherry-assistant-builtin'
-
 const TEMPLATE_NAME_BY_ROLE: Record<string, string> = {
   [BUILTIN_AGENT_ROLE.ASSISTANT]: 'cherry-assistant',
   [BUILTIN_AGENT_ROLE.SUPPORT]: 'cherry-support',
   [BUILTIN_AGENT_ROLE.DOCTOR]: 'cherry-doctor'
-}
-
-const PLUGIN_TEMPLATE_NAME_BY_ROLE: Record<string, string> = {
-  [BUILTIN_AGENT_ROLE.ASSISTANT]: 'cherry-assistant',
-  [BUILTIN_AGENT_ROLE.SUPPORT]: 'cherry-assistant',
-  [BUILTIN_AGENT_ROLE.DOCTOR]: 'cherry-assistant'
 }
 
 // No `description` here: the builtin agent's display/search description is owned by i18n
@@ -31,7 +22,6 @@ export interface BuiltinAgentDefinition {
   name?: string
   instructions?: string
   configuration?: Record<string, unknown>
-  skills?: string[]
   /** Core tools the bundle opts out of; narrowing only, so it may live in the data file. */
   disabledTools?: string[]
 }
@@ -64,16 +54,6 @@ export function getBuiltinAgentTemplateDirectory(builtinRole: string): string | 
   return path.join(application.getPath('feature.agents.builtin'), templateName)
 }
 
-export function getBuiltinAgentPluginTemplateDirectory(builtinRole: string): string | undefined {
-  const templateName = PLUGIN_TEMPLATE_NAME_BY_ROLE[builtinRole]
-  if (!templateName) {
-    logger.warn('Unknown builtin role, skipping plugin provisioning', { builtinRole })
-    return undefined
-  }
-
-  return path.join(application.getPath('feature.agents.builtin'), templateName)
-}
-
 export function loadBuiltinAgentDefinition(
   builtinRole: string,
   language: string = getAppLanguage()
@@ -89,7 +69,7 @@ export function loadBuiltinAgentDefinition(
 
   try {
     const agentConfig = JSON.parse(fs.readFileSync(agentJsonPath, 'utf-8'))
-    for (const field of ['skills', 'disabled_tools'] as const) {
+    for (const field of ['disabled_tools'] as const) {
       const value = agentConfig[field]
       if (value !== undefined && (!Array.isArray(value) || value.some((item: unknown) => typeof item !== 'string'))) {
         throw new Error(`Builtin agent ${field} must be a string array`)
@@ -99,7 +79,6 @@ export function loadBuiltinAgentDefinition(
       name: resolveLocalizedField(agentConfig.name, language),
       instructions: resolveLocalizedField(agentConfig.instructions, language),
       configuration: agentConfig.configuration,
-      skills: agentConfig.skills,
       disabledTools: agentConfig.disabled_tools
     }
   } catch (error) {

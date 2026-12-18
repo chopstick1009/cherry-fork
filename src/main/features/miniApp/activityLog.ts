@@ -64,7 +64,6 @@ const TIER = {
   'file.delete': 'count',
   'file.usage': 'count',
   'file.export': 'event',
-  'notification.show': 'event',
   'clipboard.read': 'event',
   'clipboard.write': 'event',
   'network.fetch': 'event'

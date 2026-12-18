@@ -27,19 +27,7 @@ export const AgentNameAtomSchema = z.string().min(1)
 export const ModelIdAtomSchema = z.string().min(1)
 export const TimeoutMinutesAtomSchema = z.number().min(1).nullable().optional()
 export const AgentToolNameSetSchema = z.array(z.string()).transform((items) => Array.from(new Set(items)))
-export const AgentSkillIdSetSchema = z.array(z.string().min(1)).transform((items) => Array.from(new Set(items)))
 export const AgentKnowledgeBaseIdSetSchema = z.array(z.string().min(1)).transform((items) => Array.from(new Set(items)))
-export const AgentSkillUpdateSchema = z.strictObject({
-  skillId: z.string().min(1),
-  isEnabled: z.boolean()
-})
-export const AgentSkillUpdateListSchema = z.array(AgentSkillUpdateSchema).transform((items) => {
-  const bySkillId = new Map<string, z.infer<typeof AgentSkillUpdateSchema>>()
-  for (const item of items) bySkillId.set(item.skillId, item)
-  return Array.from(bySkillId.values())
-})
-export type AgentSkillUpdateDto = z.infer<typeof AgentSkillUpdateSchema>
-
 export const AgentPermissionModeSchema = z.enum(['default', 'acceptEdits', 'bypassPermissions', 'plan', 'auto'])
 export type AgentPermissionMode = z.infer<typeof AgentPermissionModeSchema>
 export const AGENT_TYPES = ['claude-code', 'pi', 'pi-durable'] as const
@@ -235,13 +223,7 @@ export const UpdateAgentSchema = AgentEntitySchema.pick(AGENT_MUTABLE_FIELDS).pa
   smallModel: UniqueModelIdSchema.nullable().optional(),
   configuration: AgentConfigurationSchema.partial().optional(),
   /** Validation basis for `configuration.reasoning_effort` normalization: the model the caller is actually steering (a session-level override when set). Omitted falls back to the agent's (possibly patched) model (cherry-pr-review inv_98911732422a84bf). */
-  reasoningValidationModelId: UniqueModelIdSchema.optional(),
-  /**
-   * Per-skill enablement changes for this agent. Omitted means "leave skills
-   * unchanged"; an empty array is a no-op. The server applies each update
-   * without replacing unrelated skill rows.
-   */
-  skillUpdates: AgentSkillUpdateListSchema.optional()
+  reasoningValidationModelId: UniqueModelIdSchema.optional()
 })
 export type UpdateAgentDto = z.infer<typeof UpdateAgentSchema>
 

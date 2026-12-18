@@ -1,5 +1,4 @@
 import { setupTestDatabase } from '@test-helpers/db'
-import { mockNotificationService } from '@test-mocks/main/application'
 import { MockMainDbServiceExport } from '@test-mocks/main/DbService'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -89,7 +88,6 @@ describe('AgentTaskJobHandler', () => {
 
   beforeEach(() => {
     vi.mocked(application.get).mockImplementation((name: string) => {
-      if (name === 'NotificationService') return mockNotificationService as never
       if (name === 'JobManager')
         return { updateJobScheduleTx: updateTxSpy, syncJobScheduleTimerById: syncTimerSpy } as never
       if (name === 'DbService') return MockMainDbServiceExport.dbService as never

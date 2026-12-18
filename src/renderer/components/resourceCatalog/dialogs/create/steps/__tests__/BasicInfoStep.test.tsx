@@ -1,10 +1,3 @@
-vi.mock('@renderer/components/cherryCloud/CherryCloudModelSelector', async () => {
-  const selector = await import('@renderer/components/ModelSelector')
-  return {
-    CherryCloudModelSelector: selector.ModelSelector
-  }
-})
-
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useForm } from 'react-hook-form'
@@ -69,8 +62,7 @@ function Harness({
       permissionMode: 'auto',
       modelId,
       prompt: '',
-      knowledgeBaseIds: [],
-      skillIds: []
+      knowledgeBaseIds: []
     }
   })
 

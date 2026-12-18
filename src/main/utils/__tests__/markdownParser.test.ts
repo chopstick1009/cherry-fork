@@ -4,7 +4,7 @@ import { resolve as resolvePath } from 'node:path'
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { parsePluginMetadata, parseSkillMetadata } from '../markdownParser'
+import { parsePluginMetadata } from '../markdownParser'
 
 vi.mock('fs', () => ({
   promises: {
@@ -26,61 +26,10 @@ tools: ["Read", "Grep"]
 
 Body`
 
-  const skillContent = `---
-name: bad-skill
-description: Use this skill when example: user: "hi"
-tools: Read, Grep
----
-
-Body`
-
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(fs.promises.stat).mockResolvedValue({ size: 42 } as fs.Stats)
-    vi.mocked(fs.promises.readFile).mockImplementation(async (filePath) => {
-      if (String(filePath).includes('SKILL.md')) {
-        return skillContent
-      }
-      return pluginContent
-    })
-  })
-
-  it('throws an Error with metadata when the skill folder path is invalid', async () => {
-    const promise = parseSkillMetadata('relative/skill', 'skills/bad-skill', 'skills')
-
-    await expect(promise).rejects.toBeInstanceOf(Error)
-    await expect(promise).rejects.toMatchObject({
-      name: 'PluginError',
-      type: 'INVALID_METADATA',
-      path: 'relative/skill',
-      message: 'Skill folder path must be absolute'
-    })
-  })
-
-  it('throws an Error with metadata when the skill markdown file is missing', async () => {
-    vi.mocked(fs.promises.stat).mockRejectedValue(new Error('ENOENT'))
-    const promise = parseSkillMetadata(resolvePath('/abs/missing-skill'), 'skills/missing-skill', 'skills')
-
-    await expect(promise).rejects.toBeInstanceOf(Error)
-    await expect(promise).rejects.toMatchObject({
-      name: 'PluginError',
-      type: 'FILE_NOT_FOUND',
-      path: resolvePath('/abs/missing-skill/SKILL.md'),
-      message: 'SKILL.md or skill.md not found in skill folder'
-    })
-  })
-
-  it('throws an Error with metadata when the skill markdown file cannot be read', async () => {
-    vi.mocked(fs.promises.readFile).mockRejectedValue(new Error('EACCES'))
-    const promise = parseSkillMetadata(resolvePath('/abs/unreadable-skill'), 'skills/unreadable-skill', 'skills')
-
-    await expect(promise).rejects.toBeInstanceOf(Error)
-    await expect(promise).rejects.toMatchObject({
-      name: 'PluginError',
-      type: 'READ_FAILED',
-      path: resolvePath('/abs/unreadable-skill/SKILL.md'),
-      message: 'EACCES'
-    })
+    vi.mocked(fs.promises.readFile).mockResolvedValue(pluginContent)
   })
 
   it('recovers invalid plugin frontmatter and keeps metadata', async () => {
@@ -99,82 +48,17 @@ Body`
     expect(metadata.tools).toEqual(['Read', 'Grep'])
   })
 
-  it('recovers invalid skill frontmatter and keeps metadata', async () => {
-    const metadata = await parseSkillMetadata(resolvePath('/abs/skill'), 'skills/bad-skill', 'skills')
-    // Malformed YAML must still report strict failure and recovery.
-    expect(mockMainLoggerService.warn).toHaveBeenCalledWith(
-      'Failed to parse SKILL.md frontmatter, attempting recovery',
-      expect.objectContaining({ skillMdPath: resolvePath('/abs/skill/SKILL.md') })
-    )
-    expect(mockMainLoggerService.warn).toHaveBeenCalledWith(
-      'Recovered frontmatter using loose parser',
-      expect.objectContaining({ skillMdPath: resolvePath('/abs/skill/SKILL.md') })
-    )
-    expect(metadata.name).toBe('bad-skill')
-    expect(metadata.description).toContain('example: user')
-    expect(metadata.tools).toEqual(['Read', 'Grep'])
-  })
-
-  it('reads skill runtime fields and nested metadata version', async () => {
-    vi.mocked(fs.promises.readFile).mockResolvedValue(`---
-name: parallel-web-search
-slug: parallel-web-search
-context: fork
-agent: parallel:parallel-subagent
-allowed-tools: Bash(parallel-cli:*)
-metadata:
-  version: "1.0.12"
----
-
-Body`)
-
-    const metadata = await parseSkillMetadata(resolvePath('/abs/skill'), 'skills/git', 'skills')
-
-    expect(metadata.slug).toBe('parallel-web-search')
-    expect(metadata.version).toBe('1.0.12')
-    expect(metadata).toMatchObject({
-      context: 'fork',
-      agent: 'parallel:parallel-subagent',
-      allowed_tools: ['Bash(parallel-cli:*)']
-    })
-  })
-
-  it('prefers a top-level skill version over metadata.version', async () => {
-    vi.mocked(fs.promises.readFile).mockResolvedValue(`---
-name: versioned-skill
-version: "2.0.0"
-metadata:
-  version: "1.0.0"
----
-
-Body`)
-
-    const metadata = await parseSkillMetadata(resolvePath('/abs/skill'), 'skills/versioned-skill', 'skills')
-
-    expect(metadata.version).toBe('2.0.0')
-  })
-
   describe.each([
     {
-      api: 'skill',
-      read: () => parseSkillMetadata(resolvePath('/abs/skill'), 'skills/a', 'skills'),
-      malformed: skillContent,
-      failure: 'Failed to parse SKILL.md frontmatter, attempting recovery',
-      logContext: { skillMdPath: resolvePath('/abs/skill/SKILL.md') },
-      recoveredName: 'bad-skill'
-    },
-    {
-      api: 'plugin',
       read: () => parsePluginMetadata(resolvePath('/abs/plugin.md'), 'plugins/plugin.md', 'plugins', 'agent'),
       malformed: pluginContent,
       failure: 'Failed to parse plugin frontmatter, attempting recovery',
       logContext: { filePath: resolvePath('/abs/plugin.md') },
       recoveredName: 'bad-plugin'
     }
-  ])('$api line endings', ({ api, read, malformed, failure, logContext, recoveredName }) => {
+  ])('plugin metadata line endings', ({ read, malformed, failure, logContext, recoveredName }) => {
     function expectNoRecovery() {
       for (const message of [
-        'Failed to parse SKILL.md frontmatter, attempting recovery',
         'Failed to parse plugin frontmatter, attempting recovery',
         'Recovered frontmatter using loose parser'
       ]) {
@@ -190,8 +74,7 @@ Body`)
         // A final quoted nested version must not force recovery and lose the skill version.
         {
           caseName: 'nested quoted version',
-          tail: 'metadata:\n  version: "1.1"',
-          version: api === 'skill' ? '1.1' : undefined
+          tail: 'metadata:\n  version: "1.1"'
         },
         // A final quoted description can look correct after recovery; require strict success.
         { caseName: 'quoted description', tail: 'description: "quoted desc"', description: 'quoted desc' },
@@ -202,11 +85,7 @@ Body`)
         // Plain plugin descriptions must not retain gray-matter's terminal CR.
         { caseName: 'plain description', tail: 'description: plain desc', description: 'plain desc' },
         // Failsafe top-level versions must remain clean strings, not strings ending in CR.
-        { caseName: 'plain top-level version', tail: 'version: 1.1', version: '1.1' },
-        // A terminal CR must not contaminate nested skill versions either.
-        ...(api === 'skill'
-          ? [{ caseName: 'plain nested version', tail: 'metadata:\n  version: 1.1', version: '1.1' }]
-          : [])
+        { caseName: 'plain top-level version', tail: 'version: 1.1', version: '1.1' }
       ])('parses $caseName strictly with exact fields', async ({ tail, ...fixture }) => {
         const lines = [
           '---',
@@ -236,9 +115,6 @@ Body`)
           tags: fixture.tags,
           version: fixture.version
         })
-        if (api === 'skill') {
-          expect(metadata).toMatchObject({ slug: 'a-slug', context: 'fork', agent: 'example-agent' })
-        }
         expectNoRecovery()
       })
     })

@@ -13,15 +13,13 @@ const {
   refetchMock,
   resourceCatalogControllerMock,
   resourceCreateWizardMock,
-  resourceGridMock,
-  systemSkillDialogMock
+  resourceGridMock
 } = vi.hoisted(() => ({
   dialogImplementationsLoadedMock: vi.fn(),
   refetchMock: vi.fn(),
   resourceCatalogControllerMock: vi.fn(),
   resourceCreateWizardMock: vi.fn(),
-  resourceGridMock: vi.fn(),
-  systemSkillDialogMock: vi.fn()
+  resourceGridMock: vi.fn()
 }))
 
 vi.mock('react-i18next', () => ({
@@ -79,18 +77,6 @@ vi.mock('@renderer/components/resourceCatalog/dialogs/import', () => {
   dialogImplementationsLoadedMock('import')
   return { ImportAssistantDialog: () => null }
 })
-vi.mock('@renderer/components/resourceCatalog/dialogs/skill', () => {
-  dialogImplementationsLoadedMock('skill')
-  return {
-    ImportSkillDialog: () => null,
-    SkillMarketplaceDialog: () => null,
-    SystemSkillDialog: (props: { mode: 'manage' | 'agent-create' }) => {
-      systemSkillDialogMock(props)
-      return null
-    }
-  }
-})
-
 vi.mock('@renderer/hooks/agent/useAgentModelFilter', () => ({
   useAgentModelFilter: () => () => true
 }))
@@ -138,8 +124,6 @@ function createController(resourceError?: Error, resources: ResourceItem[] = [])
       onImportAssistant: vi.fn(),
       onExportAssistants: vi.fn(),
       onOpenAssistantLibrary: vi.fn(),
-      onOpenSkillMarketplace: vi.fn(),
-      onOpenSystemSkills: vi.fn(),
       onSearchChange: vi.fn(),
       onGroupFilter: vi.fn(),
       resources,
@@ -164,13 +148,7 @@ function createController(resourceError?: Error, resources: ResourceItem[] = [])
       setAssistantImportOpen: vi.fn(),
       setAssistantLibraryOpen: vi.fn(),
       setDeleteConfirm: vi.fn(),
-      setEditDialogTarget: vi.fn(),
-      setSkillImportOpen: vi.fn(),
-      setSkillMarketplaceOpen: vi.fn(),
-      setSystemSkillOpen: vi.fn(),
-      skillImportOpen: false,
-      skillMarketplaceOpen: false,
-      systemSkillOpen: false
+      setEditDialogTarget: vi.fn()
     }
   }
 }
@@ -182,7 +160,6 @@ describe('ResourceCatalogView', () => {
     resourceCatalogControllerMock.mockReset()
     resourceCreateWizardMock.mockClear()
     resourceGridMock.mockClear()
-    systemSkillDialogMock.mockClear()
     resourceCatalogControllerMock.mockReturnValue(createController())
   })
 
@@ -212,32 +189,22 @@ describe('ResourceCatalogView', () => {
   })
 
   it('filters controller resources before rendering the grid', () => {
-    const enabledSkill = { id: 'enabled', type: 'skill', raw: { isGlobalEnabled: true } } as ResourceItem
-    const disabledSkill = { id: 'disabled', type: 'skill', raw: { isGlobalEnabled: false } } as ResourceItem
-    resourceCatalogControllerMock.mockReturnValue(createController(undefined, [enabledSkill, disabledSkill]))
+    const enabledPrompt = { id: 'enabled', type: 'prompt', raw: {} } as ResourceItem
+    const disabledPrompt = { id: 'disabled', type: 'prompt', raw: {} } as ResourceItem
+    resourceCatalogControllerMock.mockReturnValue(createController(undefined, [enabledPrompt, disabledPrompt]))
 
-    render(
-      <ResourceCatalogView
-        resourceType="skill"
-        filterResource={(resource) => resource.type === 'skill' && resource.raw.isGlobalEnabled}
-      />
-    )
+    render(<ResourceCatalogView resourceType="prompt" filterResource={(resource) => resource.id === 'enabled'} />)
 
     expect(resourceGridMock).toHaveBeenCalledWith(
-      expect.objectContaining({ resources: [enabledSkill], hasHiddenResources: false })
+      expect.objectContaining({ resources: [enabledPrompt], hasHiddenResources: false })
     )
   })
 
   it('tells the grid when an external filter hides every available resource', () => {
-    const disabledSkill = { id: 'disabled', type: 'skill', raw: { isGlobalEnabled: false } } as ResourceItem
-    resourceCatalogControllerMock.mockReturnValue(createController(undefined, [disabledSkill]))
+    const disabledPrompt = { id: 'disabled', type: 'prompt', raw: {} } as ResourceItem
+    resourceCatalogControllerMock.mockReturnValue(createController(undefined, [disabledPrompt]))
 
-    render(
-      <ResourceCatalogView
-        resourceType="skill"
-        filterResource={(resource) => resource.type === 'skill' && resource.raw.isGlobalEnabled}
-      />
-    )
+    render(<ResourceCatalogView resourceType="prompt" filterResource={(resource) => resource.type === 'agent'} />)
 
     expect(resourceGridMock).toHaveBeenCalledWith(expect.objectContaining({ resources: [], hasHiddenResources: true }))
   })

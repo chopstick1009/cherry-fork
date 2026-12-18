@@ -31,7 +31,6 @@ import { feishuChannelSettings } from '../scenarios/feishuChannelSettings'
 import { fontsAndZoom } from '../scenarios/fontsAndZoom'
 import { longUserMessageExpansion } from '../scenarios/longUserMessageExpansion'
 import { networkProxySettings } from '../scenarios/networkProxySettings'
-import { notificationSettings } from '../scenarios/notificationSettings'
 
 test(...caseDefinition('MP-104'), async ({ mainWindow: page }, testInfo) => {
   const attachScreenshot = async (name: string) => {
@@ -1131,10 +1130,6 @@ test(...caseDefinition('MP-109'), async ({ app, mainWindow: page }, testInfo) =>
       { original, assistantId }
     )
   }
-})
-
-test(...caseDefinition('MP-110'), async ({ app, mainWindow }, testInfo) => {
-  await notificationSettings(app, mainWindow, testInfo)
 })
 
 test(...caseDefinition('MP-112'), async ({ app, mainWindow }, testInfo) => {

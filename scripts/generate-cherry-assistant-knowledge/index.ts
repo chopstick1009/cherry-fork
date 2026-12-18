@@ -34,13 +34,6 @@ const outputs: GeneratedOutput[] = [
     content: serializeProductManifest()
   },
   {
-    path: path.join(ASSISTANT_DIR, '.claude/skills/cherry-assistant-guide/SKILL.md'),
-    content: fs.readFileSync(
-      path.join(ASSISTANT_DIR, '.claude/skills/cherry-assistant-guide/skill-zh-cn-template.md'),
-      'utf-8'
-    )
-  },
-  {
     path: path.join(ASSISTANT_DIR, 'agent.json'),
     content: serializeAgentTemplate(ASSISTANT_DIR)
   },

@@ -30,7 +30,6 @@ export function buildCreateAgentCommand(values: ResourceCreateValues): CreateAge
     description: values.description,
     instructions: values.prompt,
     ...(caps.knowledgeBases ? { knowledgeBaseIds: values.knowledgeBaseIds } : {}),
-    ...(caps.skills ? { skillIds: values.skillIds } : {}),
     configuration: {
       avatar: values.avatar,
       permission_mode: permissionMode

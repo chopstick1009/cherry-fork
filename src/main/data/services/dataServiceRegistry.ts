@@ -25,7 +25,6 @@
  */
 import { DataApiErrorFactory } from '@shared/data/api/errors'
 
-import type { agentGlobalSkillService } from './AgentGlobalSkillService'
 import type { agentSessionMessageService } from './AgentSessionMessageService'
 import type { agentTaskService } from './AgentTaskService'
 import type { knowledgeBaseService } from './KnowledgeBaseService'
@@ -37,7 +36,6 @@ import type { topicService } from './TopicService'
 interface DataServiceMap {
   KnowledgeBaseService: typeof knowledgeBaseService
   AgentSessionMessageService: typeof agentSessionMessageService
-  AgentGlobalSkillService: typeof agentGlobalSkillService
   AgentTaskService: typeof agentTaskService
   MessageService: typeof messageService
   TopicService: typeof topicService

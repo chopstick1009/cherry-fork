@@ -170,7 +170,6 @@ describe('desktop Pi root connection', () => {
         authType: 'api-key',
         isEnabled: true
       }),
-      additionalSkillPaths: [],
       mcpServerSnapshots: new Map(),
       linkedChannel: null,
       effectiveLanguage: null,

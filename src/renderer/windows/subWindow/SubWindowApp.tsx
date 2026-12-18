@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 
 import { CodeStyleProvider } from '@renderer/components/CodeStyleProvider'
 import { CommandContextKeyProvider, CommandProvider } from '@renderer/components/command'
-import { ConversationNotificationRuntime } from '@renderer/components/ConversationNotificationRuntime'
 import { DictationShortcutHost } from '@renderer/components/DictationShortcutHost'
 import { ErrorBoundary } from '@renderer/components/ErrorBoundary'
 import { FileEditSessionProvider } from '@renderer/components/FileEditSessionProvider'
@@ -51,7 +50,6 @@ function SubWindowApp(): React.ReactElement {
                 <TabsProvider initialDefaultTab={null} includePinnedTabs={false}>
                   <SubWindowAppShell />
                   <SubWindowRuntime />
-                  <ConversationNotificationRuntime />
                   <McpInteractionHost />
                   <PopupHost />
                   <ToastHost />

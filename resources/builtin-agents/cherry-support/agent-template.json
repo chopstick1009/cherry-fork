@@ -18,6 +18,5 @@
     "bootstrap_completed": true,
     "builtin_role": "support",
     "env_vars": {}
-  },
-  "skills": ["cherry-assistant-guide", "faq-collector", "cherry-studio-feedback", "issue-reporter"]
+  }
 }

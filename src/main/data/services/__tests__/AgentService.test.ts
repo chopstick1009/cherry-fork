@@ -10,9 +10,7 @@ import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { application } from '@application'
 import { agentTable } from '@data/db/schemas/agent'
 import { agentChannelTable } from '@data/db/schemas/agentChannel'
-import { agentGlobalSkillTable } from '@data/db/schemas/agentGlobalSkill'
 import { agentSessionTable } from '@data/db/schemas/agentSession'
-import { agentSkillTable } from '@data/db/schemas/agentSkill'
 import { agentWorkspaceTable } from '@data/db/schemas/agentWorkspace'
 import { agentKnowledgeBaseTable, agentMcpServerTable } from '@data/db/schemas/assistantRelations'
 import { knowledgeBaseTable } from '@data/db/schemas/knowledge'
@@ -20,9 +18,6 @@ import { mcpServerTable } from '@data/db/schemas/mcpServer'
 import { promptBindingTable, promptTable } from '@data/db/schemas/prompt'
 import { userModelTable } from '@data/db/schemas/userModel'
 import { userProviderTable } from '@data/db/schemas/userProvider'
-// Importing the singleton loads AgentGlobalSkillService so it self-registers in the
-// data-service registry, which createAgent resolves lazily for skill validation/join.
-import { agentGlobalSkillService } from '@data/services/AgentGlobalSkillService'
 import { agentService } from '@data/services/AgentService'
 import { agentSessionService } from '@data/services/AgentSessionService'
 import { jobScheduleService } from '@data/services/JobScheduleService'
@@ -190,13 +185,6 @@ describe('AgentService', () => {
         chunkSize: 1024,
         chunkOverlap: 200
       })
-      .onConflictDoNothing()
-  }
-
-  async function insertGlobalSkill(id: string, folderName?: string, source: string = 'local'): Promise<void> {
-    await dbh.db
-      .insert(agentGlobalSkillTable)
-      .values({ id, name: id, folderName: folderName ?? id, source, contentHash: `hash-${id}` })
       .onConflictDoNothing()
   }
 
@@ -376,7 +364,7 @@ describe('AgentService', () => {
       expect(row.smallModel).toBeNull()
     })
 
-    it('does not mislabel non-skill FK failures as stale selected skills', async () => {
+    it('reports a missing model FK failure as the Agent resource', async () => {
       const error = captureError(() =>
         createAgentForTest({
           type: 'claude-code',
@@ -386,8 +374,7 @@ describe('AgentService', () => {
       )
       expect(error).toMatchObject({
         code: ErrorCode.NOT_FOUND,
-        details: { resource: 'Agent' },
-        message: expect.not.stringContaining('selected skill no longer exists')
+        details: { resource: 'Agent' }
       })
 
       const agents = await dbh.db.select().from(agentTable).where(eq(agentTable.name, 'Missing Model'))
@@ -1118,187 +1105,6 @@ describe('AgentService', () => {
         .from(agentKnowledgeBaseTable)
         .where(eq(agentKnowledgeBaseTable.agentId, created.id))
       expect(junctionRows.map((r) => r.knowledgeBaseId)).toEqual(['kb_b'])
-    })
-  })
-
-  describe('skill enablement round-trip', () => {
-    it('enables the provided global skills for the new agent on create', async () => {
-      await insertGlobalSkill('skill_a')
-      await insertGlobalSkill('skill_b')
-
-      const created = createAgentForTest({
-        type: 'claude-code',
-        name: 'Skill Create',
-        model: TEST_MODEL_ID,
-        skillIds: ['skill_a', 'skill_b', 'skill_a'] // duplicate is deduped
-      })
-
-      const rows = await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.agentId, created.id))
-      expect(rows.map((r) => r.skillId).sort()).toEqual(['skill_a', 'skill_b'])
-      expect(rows.every((r) => r.isEnabled)).toBe(true)
-    })
-
-    it('writes no skill rows when skillIds is omitted or empty', async () => {
-      const omitted = createAgentForTest({ type: 'claude-code', name: 'No Skills', model: TEST_MODEL_ID })
-      const empty = createAgentForTest({
-        type: 'claude-code',
-        name: 'Empty Skills',
-        model: TEST_MODEL_ID,
-        skillIds: []
-      })
-
-      for (const id of [omitted.id, empty.id]) {
-        const rows = await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.agentId, id))
-        expect(rows).toHaveLength(0)
-      }
-    })
-
-    it('rejects with NOT_FOUND and persists no agent when a skillId does not exist', async () => {
-      const error = captureError(() =>
-        createAgentForTest({
-          type: 'claude-code',
-          name: 'Bad Skill',
-          model: TEST_MODEL_ID,
-          skillIds: ['does_not_exist']
-        })
-      )
-      expect(error).toMatchObject({ code: ErrorCode.NOT_FOUND })
-
-      const agents = await dbh.db.select().from(agentTable).where(eq(agentTable.name, 'Bad Skill'))
-      expect(agents).toHaveLength(0)
-    })
-
-    it('reports a stale selected skill if the FK races after pre-validation', async () => {
-      await insertGlobalSkill('skill_race')
-      const originalGetById = agentGlobalSkillService.getById.bind(agentGlobalSkillService)
-      const getByIdSpy = vi.spyOn(agentGlobalSkillService, 'getById').mockImplementationOnce((skillId) => {
-        const skill = originalGetById(skillId)
-        dbh.db.delete(agentGlobalSkillTable).where(eq(agentGlobalSkillTable.id, skillId)).run()
-        return skill
-      })
-
-      try {
-        const error = captureError(() =>
-          createAgentForTest({
-            type: 'claude-code',
-            name: 'Raced Skill',
-            model: TEST_MODEL_ID,
-            skillIds: ['skill_race']
-          })
-        )
-        expect(error).toMatchObject({
-          code: ErrorCode.INVALID_OPERATION,
-          message: expect.stringContaining('selected skill no longer exists')
-        })
-      } finally {
-        getByIdSpy.mockRestore()
-      }
-
-      const agents = await dbh.db.select().from(agentTable).where(eq(agentTable.name, 'Raced Skill'))
-      expect(agents).toHaveLength(0)
-    })
-
-    it('leaves skill rows unchanged when update omits skillUpdates', async () => {
-      await insertGlobalSkill('skill_a')
-      const created = createAgentForTest({
-        type: 'claude-code',
-        name: 'Skill Preserve',
-        model: TEST_MODEL_ID,
-        skillIds: ['skill_a']
-      })
-
-      agentService.updateAgent(created.id, { name: 'Renamed Skill Preserve' })
-
-      const rows = await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.agentId, created.id))
-      expect(rows.map((r) => r.skillId)).toEqual(['skill_a'])
-      expect(rows.every((r) => r.isEnabled)).toBe(true)
-    })
-
-    it('applies skillUpdates without replacing omitted skill rows', async () => {
-      await insertGlobalSkill('skill_a')
-      await insertGlobalSkill('skill_b')
-      await insertGlobalSkill('skill_c')
-      const created = createAgentForTest({
-        type: 'claude-code',
-        name: 'Skill Replace',
-        model: TEST_MODEL_ID,
-        skillIds: ['skill_a', 'skill_b']
-      })
-
-      agentService.updateAgent(created.id, {
-        skillUpdates: [
-          { skillId: 'skill_a', isEnabled: false },
-          { skillId: 'skill_c', isEnabled: true }
-        ]
-      })
-
-      const rows = await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.agentId, created.id))
-      expect(rows).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ skillId: 'skill_a', isEnabled: false }),
-          expect.objectContaining({ skillId: 'skill_b', isEnabled: true }),
-          expect.objectContaining({ skillId: 'skill_c', isEnabled: true })
-        ])
-      )
-      expect(rows).toHaveLength(3)
-    })
-
-    it('writes an explicit disabled row when a builtin skill is disabled', async () => {
-      await insertGlobalSkill('skill_builtin', undefined, 'builtin')
-      const created = createAgentForTest({
-        type: 'claude-code',
-        name: 'Builtin Disable',
-        model: TEST_MODEL_ID
-      })
-
-      agentService.updateAgent(created.id, {
-        skillUpdates: [{ skillId: 'skill_builtin', isEnabled: false }]
-      })
-
-      const rows = await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.agentId, created.id))
-      expect(rows).toEqual([expect.objectContaining({ skillId: 'skill_builtin', isEnabled: false })])
-    })
-
-    it('preserves disabled builtin rows when applying other skill updates', async () => {
-      await insertGlobalSkill('skill_builtin', undefined, 'builtin')
-      await insertGlobalSkill('skill_regular')
-      const created = createAgentForTest({
-        type: 'claude-code',
-        name: 'Builtin Preserve',
-        model: TEST_MODEL_ID
-      })
-      await dbh.db.insert(agentSkillTable).values({ agentId: created.id, skillId: 'skill_builtin', isEnabled: false })
-
-      agentService.updateAgent(created.id, {
-        skillUpdates: [{ skillId: 'skill_regular', isEnabled: true }]
-      })
-
-      const rows = await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.agentId, created.id))
-      expect(rows).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ skillId: 'skill_builtin', isEnabled: false }),
-          expect.objectContaining({ skillId: 'skill_regular', isEnabled: true })
-        ])
-      )
-      expect(rows).toHaveLength(2)
-    })
-
-    it('rejects update skillUpdates when a selected skill does not exist', async () => {
-      await insertGlobalSkill('skill_a')
-      const created = createAgentForTest({
-        type: 'claude-code',
-        name: 'Skill Bad Update',
-        model: TEST_MODEL_ID,
-        skillIds: ['skill_a']
-      })
-
-      const error = captureError(() =>
-        agentService.updateAgent(created.id, { skillUpdates: [{ skillId: 'missing_skill', isEnabled: true }] })
-      )
-      expect(error).toMatchObject({ code: ErrorCode.NOT_FOUND })
-
-      const rows = await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.agentId, created.id))
-      expect(rows.map((r) => r.skillId)).toEqual(['skill_a'])
     })
   })
 

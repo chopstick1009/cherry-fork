@@ -6,7 +6,6 @@ import type { ComposerSerializedToken } from '../../tokens'
 import {
   getAgentDraftCacheKey,
   getAgentDraftTokens,
-  getCachedSkillTokens,
   readAgentDraftCache,
   writeAgentDraftCache
 } from '../agent/agentDraftCache'
@@ -17,16 +16,6 @@ vi.mock('@data/CacheService', () => ({
     set: vi.fn()
   }
 }))
-
-const skillToken: ComposerSerializedToken = {
-  id: 'skill:review',
-  kind: 'skill',
-  label: 'Review',
-  promptText: 'Use the Review skill.',
-  payload: { name: 'Review', filename: 'review' },
-  index: 0,
-  textOffset: 0
-}
 
 const knowledgeToken: ComposerSerializedToken = {
   id: 'knowledge:kb-1',
@@ -81,15 +70,18 @@ describe('agentDraftCache', () => {
   })
 
   it('keeps every active input token, including file and knowledge tokens', () => {
-    expect(
-      getAgentDraftTokens([skillToken, knowledgeToken, fileToken, folderToken, linkToken, legacyCommandToken])
-    ).toEqual([skillToken, knowledgeToken, fileToken, folderToken, linkToken])
+    expect(getAgentDraftTokens([knowledgeToken, fileToken, folderToken, linkToken, legacyCommandToken])).toEqual([
+      knowledgeToken,
+      fileToken,
+      folderToken,
+      linkToken
+    ])
   })
 
   it('round-trips a complete same-workspace draft', () => {
     const draft = {
       text: 'draft text',
-      tokens: [skillToken, knowledgeToken, fileToken, folderToken, linkToken],
+      tokens: [knowledgeToken, fileToken, folderToken, linkToken],
       files: [file],
       knowledgeBaseIds: ['kb-1'],
       ...scope
@@ -99,15 +91,14 @@ describe('agentDraftCache', () => {
     const written = vi.mocked(cacheService.set).mock.calls[0][1]
     vi.mocked(cacheService.get).mockReturnValue(written)
     expect(readAgentDraftCache(getAgentDraftCacheKey('session-1'), scope)).toEqual({
-      ...draft,
-      shouldValidateSkills: false
+      ...draft
     })
   })
 
   it('does not carry a session draft across an agent change', () => {
     vi.mocked(cacheService.get).mockReturnValue({
       text: 'draft for agent one',
-      tokens: [skillToken],
+      tokens: [knowledgeToken],
       files: [file],
       knowledgeBaseIds: ['kb-1'],
       workspaceKey: scope.workspaceKey,
@@ -125,72 +116,7 @@ describe('agentDraftCache', () => {
       files: [],
       knowledgeBaseIds: [],
       workspaceKey: scope.workspaceKey,
-      agentId: 'agent-2',
-      shouldValidateSkills: false
+      agentId: 'agent-2'
     })
-  })
-
-  it('preserves absolute-path files and resource tokens while deferring skill validation after a workspace change', () => {
-    const skillPrompt = skillToken.promptText!
-    const folderPrompt = folderToken.promptText!
-    const linkPrompt = linkToken.promptText!
-    const knowledgePrompt = knowledgeToken.promptText!
-    vi.mocked(cacheService.get).mockReturnValue({
-      text: `${skillPrompt} ${folderPrompt} ${linkPrompt} ${knowledgePrompt} keep this`,
-      tokens: [
-        { ...skillToken, index: 0, textOffset: 0 },
-        { ...folderToken, index: 1, textOffset: skillPrompt.length + 1 },
-        { ...linkToken, index: 2, textOffset: skillPrompt.length + folderPrompt.length + 2 },
-        {
-          ...knowledgeToken,
-          index: 3,
-          textOffset: skillPrompt.length + folderPrompt.length + linkPrompt.length + 3
-        },
-        { ...fileToken, index: 4, textOffset: 0 }
-      ],
-      files: [file],
-      knowledgeBaseIds: ['kb-1'],
-      workspaceKey: 'workspace-old\0/old',
-      agentId: 'agent-1'
-    })
-
-    expect(readAgentDraftCache(getAgentDraftCacheKey('session-1'), scope)).toEqual({
-      text: `${skillPrompt} ${folderPrompt} ${linkPrompt} ${knowledgePrompt} keep this`,
-      tokens: [
-        { ...skillToken, index: 0, textOffset: 0 },
-        { ...folderToken, index: 1, textOffset: skillPrompt.length + 1 },
-        { ...linkToken, index: 2, textOffset: skillPrompt.length + folderPrompt.length + 2 },
-        {
-          ...knowledgeToken,
-          index: 3,
-          textOffset: skillPrompt.length + folderPrompt.length + linkPrompt.length + 3
-        },
-        { ...fileToken, index: 4, textOffset: 0 }
-      ],
-      files: [file],
-      knowledgeBaseIds: ['kb-1'],
-      ...scope,
-      shouldValidateSkills: true
-    })
-  })
-
-  it('keeps the skill subset available for live tool state restoration', () => {
-    expect(getCachedSkillTokens([skillToken, knowledgeToken])).toEqual([skillToken])
-  })
-
-  it('persists pending workspace skill validation until a later restore can retry it', () => {
-    writeAgentDraftCache(getAgentDraftCacheKey('session-1'), {
-      text: skillToken.promptText!,
-      tokens: [skillToken],
-      files: [file],
-      knowledgeBaseIds: [],
-      ...scope,
-      shouldValidateSkills: true
-    })
-
-    const written = vi.mocked(cacheService.set).mock.calls[0][1]
-    expect(written).toEqual(expect.objectContaining({ shouldValidateSkills: true }))
-    vi.mocked(cacheService.get).mockReturnValue(written)
-    expect(readAgentDraftCache(getAgentDraftCacheKey('session-1'), scope).shouldValidateSkills).toBe(true)
   })
 })

@@ -1,11 +1,5 @@
 import { createLucideIcon } from 'lucide-react'
 
-export const NutstoreIcon = createLucideIcon('Nutstore', [
-  ['path', { key: 'shell', d: 'M6 8c-3 3-4 9-2 12s9 1 12-2' }],
-  ['path', { key: 'cap', d: 'M6 8c2-3 5-4 8-2s6 6 5 9l-3 3Z' }],
-  ['path', { key: 'stem', d: 'M17 8c0-3 2-5 4-5' }]
-])
-
 export const NotionIcon = createLucideIcon('Notion', [
   ['rect', { key: 'frame', x: '3', y: '3', width: '18', height: '18', rx: '2' }],
   ['path', { key: 'letter', d: 'M8 17V7l8 10V7' }]

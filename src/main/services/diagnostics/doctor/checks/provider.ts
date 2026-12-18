@@ -3,7 +3,6 @@ import { modelService } from '@main/data/services/ModelService'
 import { providerService } from '@main/data/services/ProviderService'
 import { getAppEdition } from '@main/utils/appEdition'
 import { isDataApiNotFoundError } from '@shared/data/api/errors'
-import { isManagedCherryAiProviderId, isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
 import { parseUniqueModelId, UniqueModelIdSchema } from '@shared/data/types/model'
 import { isLoginBasedProvider } from '@shared/utils/provider'
 
@@ -121,25 +120,7 @@ export const providerApiKey = defineDoctorCheck({
       }
     }
 
-    // Cherry Cloud authenticates with the signed-in account session instead of a key.
-    if (isManagedCherryCloudModel(provider.id)) {
-      if (await isCherryAccountSignedIn()) return { status: 'pass' }
-      return {
-        status: 'fail',
-        attribution: 'user-fixable',
-        detail: { variant: 'signed_out' },
-        actions: [],
-        devMessage: 'Cherry Cloud models need a signed-in Cherry account; sign in from the sidebar profile popup'
-      }
-    }
-
-    // CherryAI authenticates with an app-issued key, never a user key.
-    if (
-      isManagedCherryAiProviderId(provider.id) ||
-      isLoginBasedProvider(provider) ||
-      provider.authOptional ||
-      provider.apiKeys.some((key) => key.isEnabled)
-    ) {
+    if (isLoginBasedProvider(provider) || provider.authOptional || provider.apiKeys.some((key) => key.isEnabled)) {
       return { status: 'pass' }
     }
 

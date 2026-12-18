@@ -162,22 +162,6 @@ describe('buildPathRegistry', () => {
     const claudeRoot = path.join('/mock/userData', 'Data', 'Agents', '.claude')
 
     expect(registry['feature.agents.claude.root']).toBe(claudeRoot)
-    expect(registry['feature.agents.claude.skills']).toBe(path.join(claudeRoot, 'skills'))
-  })
-
-  it('keeps external skill exports under the user home without creating the shared directory', () => {
-    const registry = buildPathRegistry()
-    expect(registry['external.agents.skills']).toBe(path.join(registry['sys.home'], '.agents', 'skills'))
-    expect(shouldAutoEnsure('external.agents.skills')).toBe(false)
-  })
-
-  it('keeps conditional Code Mate skill templates in read-only app resources', () => {
-    const registry = buildPathRegistry()
-
-    expect(registry['feature.code_cli.skills.builtin']).toBe(
-      path.join(registry['app.root.resources'], 'code-cli-skills')
-    )
-    expect(shouldAutoEnsure('feature.code_cli.skills.builtin')).toBe(false)
   })
 
   it('keeps utility-process entry bundles read-only under the app root', () => {
@@ -471,14 +455,6 @@ describe('pathRegistry.shouldAutoEnsure', () => {
 
     it('returns true for the Agent data root', () => {
       expect(shouldAutoEnsure('feature.agents.data')).toBe(true)
-    })
-
-    it('returns true for feature.agents.skills (now that its value is fixed)', () => {
-      // Value was corrected from CHERRY_HOME/skills (the old orphan value)
-      // to appUserDataData/Skills. The shouldAutoEnsure rule itself is
-      // unchanged — it's not in NO_ENSURE — but exercising it here makes
-      // the rename visible in the test suite.
-      expect(shouldAutoEnsure('feature.agents.skills')).toBe(true)
     })
   })
 

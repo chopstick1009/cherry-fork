@@ -40,14 +40,6 @@ vi.mock('@renderer/hooks/useModel', () => ({
   useModels: () => ({ models: modelHook.defaultModel?.isEnabled ? [modelHook.defaultModel] : [] })
 }))
 
-vi.mock('@renderer/hooks/useCherryCloudModelAvailability', () => ({
-  useCherryCloudModelAvailability: () => ({
-    isModelHidden: () => false,
-    isModelUnavailable: (model: Model) => modelHook.unavailableModelIds.has(model.id),
-    getModelDescription: () => undefined
-  })
-}))
-
 vi.mock('@renderer/hooks/useProvider', () => ({
   useProviderById: () => ({ provider: modelHook.defaultProvider })
 }))
@@ -128,9 +120,6 @@ vi.mock('../steps/KnowledgeStep', () => ({
     </div>
   )
 }))
-vi.mock('../steps/CapabilityStep', () => ({
-  CapabilityStep: () => <div data-testid="capability-step" />
-}))
 
 import { ResourceCreateWizard } from '../ResourceCreateWizard'
 
@@ -206,7 +195,7 @@ async function hideAndShow(
   await waitFor(() => expect(screen.getByLabelText('wizard-activity')).toBeVisible())
 }
 
-async function fillDraftToKnowledge(user: ReturnType<typeof userEvent.setup>, kind: ResourceCreateWizardKind) {
+async function fillDraftToKnowledge(user: ReturnType<typeof userEvent.setup>) {
   await user.clear(screen.getByRole('textbox', { name: 'draft name' }))
   await user.type(screen.getByRole('textbox', { name: 'draft name' }), draft.name)
   await user.type(screen.getByRole('textbox', { name: 'draft description' }), draft.description)
@@ -214,10 +203,6 @@ async function fillDraftToKnowledge(user: ReturnType<typeof userEvent.setup>, ki
   await user.click(screen.getByRole('textbox', { name: 'draft prompt' }))
   await user.paste(draft.prompt)
   await user.click(screen.getByRole('button', { name: NEXT }))
-  if (kind === 'agent') {
-    expect(screen.getByTestId('capability-step')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: NEXT }))
-  }
   await user.click(screen.getByRole('button', { name: 'select knowledge base' }))
 }
 
@@ -267,7 +252,7 @@ describe('ResourceCreateWizard', () => {
     const { rerender } = render(<ResourceCreateWizard {...props} open />)
     await user.click(screen.getByRole('button', { name: 'fill name' }))
     await user.click(screen.getByRole('button', { name: 'choose draft image' }))
-    for (let step = 0; step < 3; step++) await user.click(screen.getByRole('button', { name: NEXT }))
+    for (let step = 0; step < 2; step++) await user.click(screen.getByRole('button', { name: NEXT }))
     const create = screen.getByRole('button', { name: CREATE })
     act(() => {
       fireEvent.click(create)
@@ -284,7 +269,7 @@ describe('ResourceCreateWizard', () => {
     rerender(<ResourceCreateWizard {...props} open={false} />)
     rerender(<ResourceCreateWizard {...props} open />)
     await user.click(screen.getByRole('button', { name: 'fill name' }))
-    for (let step = 0; step < 3; step++) await user.click(screen.getByRole('button', { name: NEXT }))
+    for (let step = 0; step < 2; step++) await user.click(screen.getByRole('button', { name: NEXT }))
     await user.click(screen.getByRole('button', { name: CREATE }))
     expect(onSubmit.mock.calls[2][0]).not.toHaveProperty('avatarImage')
   })
@@ -307,7 +292,7 @@ describe('ResourceCreateWizard', () => {
       />
     )
     await waitFor(() => expect(screen.getByRole('button', { name: NEXT })).toBeEnabled())
-    for (let step = 0; step < 3; step++) await user.click(screen.getByRole('button', { name: NEXT }))
+    for (let step = 0; step < 2; step++) await user.click(screen.getByRole('button', { name: NEXT }))
     await user.click(screen.getByRole('button', { name: CREATE }))
     expect(onSubmit).toHaveBeenCalledWith({
       name: 'Product manager',
@@ -317,7 +302,6 @@ describe('ResourceCreateWizard', () => {
       agentType: 'pi-durable',
       permissionMode: 'auto',
       modelId: 'provider::default',
-      skillIds: [],
       knowledgeBaseIds: []
     })
   })
@@ -328,7 +312,7 @@ describe('ResourceCreateWizard', () => {
       const user = userEvent.setup()
       modelHook.defaultModel = makeModel()
       const { rerender } = render(<ActivityHost kind={kind} visible />)
-      await fillDraftToKnowledge(user, kind)
+      await fillDraftToKnowledge(user)
       expectDraft()
 
       await hideAndShow(rerender, { kind })
@@ -356,7 +340,7 @@ describe('ResourceCreateWizard', () => {
         await user.click(screen.getByRole('button', { name: 'switch to claude-code' }))
         await user.click(screen.getByRole('button', { name: 'use plan mode' }))
       }
-      await fillDraftToKnowledge(user, kind)
+      await fillDraftToKnowledge(user)
       await hideAndShow(rerender, { kind })
       expectDraft()
 
@@ -374,7 +358,7 @@ describe('ResourceCreateWizard', () => {
       const user = userEvent.setup()
       modelHook.defaultModel = makeModel()
       const { rerender } = render(<ActivityHost kind={kind} visible />)
-      await fillDraftToKnowledge(user, kind)
+      await fillDraftToKnowledge(user)
       expectDraft()
       const nextKind = kind === 'agent' ? 'assistant' : 'agent'
 
@@ -389,7 +373,7 @@ describe('ResourceCreateWizard', () => {
     modelHook.defaultModel = makeModel()
     const { rerender } = render(<ActivityHost kind="assistant" initialName="First seed" visible />)
     expectDefaults('assistant', 'First seed')
-    await fillDraftToKnowledge(user, 'assistant')
+    await fillDraftToKnowledge(user)
     await hideAndShow(rerender, { kind: 'assistant', initialName: 'First seed' })
     expectDraft()
 
@@ -491,23 +475,6 @@ describe('ResourceCreateWizard', () => {
     expect(screen.getByRole('button', { name: NEXT })).toBeDisabled()
   })
 
-  it('does not prefill, and retracts, a default model the selector would not offer', async () => {
-    modelHook.defaultModel = makeModel()
-    modelHook.unavailableModelIds.add(modelHook.defaultModel.id)
-    const props = { kind: 'agent' as const, open: true, onOpenChange: vi.fn(), onSubmit: vi.fn() }
-    const { rerender } = render(<ResourceCreateWizard {...props} />)
-
-    expect(await screen.findByTestId('model-id')).toHaveTextContent('empty')
-
-    modelHook.unavailableModelIds.clear()
-    rerender(<ResourceCreateWizard {...props} />)
-    expect(await screen.findByTestId('model-id')).toHaveTextContent('provider::default')
-
-    modelHook.unavailableModelIds.add(modelHook.defaultModel.id)
-    rerender(<ResourceCreateWizard {...props} />)
-    expect(await screen.findByTestId('model-id')).toHaveTextContent('empty')
-  })
-
   it('gates Next on a valid name + model, then walks assistant steps to a mapped submit', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
@@ -564,7 +531,6 @@ describe('ResourceCreateWizard', () => {
     await user.click(screen.getByRole('button', { name: 'fill basic' }))
     await user.click(screen.getByRole('button', { name: NEXT }))
     await user.click(screen.getByRole('button', { name: NEXT }))
-    await user.click(screen.getByRole('button', { name: NEXT }))
     await user.click(screen.getByRole('button', { name: CREATE }))
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ agentType: runtime, permissionMode: 'auto' }))
@@ -587,7 +553,6 @@ describe('ResourceCreateWizard', () => {
     await user.click(screen.getByRole('button', { name: 'fill basic' }))
     await user.click(screen.getByRole('button', { name: NEXT }))
     await user.click(screen.getByRole('button', { name: NEXT }))
-    await user.click(screen.getByRole('button', { name: NEXT }))
     await user.click(screen.getByRole('button', { name: CREATE }))
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ agentType: 'pi-durable', permissionMode: 'auto' }))
@@ -599,7 +564,6 @@ describe('ResourceCreateWizard', () => {
     const { rerender } = render(<ResourceCreateWizard {...props} kind="agent" />)
 
     await user.click(screen.getByRole('button', { name: 'fill basic' }))
-    await user.click(screen.getByRole('button', { name: NEXT }))
     await user.click(screen.getByRole('button', { name: NEXT }))
     await user.click(screen.getByRole('button', { name: NEXT }))
     expect(screen.getByTestId('knowledge-step')).toBeInTheDocument()

@@ -227,7 +227,7 @@ describe('mini app management', () => {
   it('refuses to revoke a REQUIRED permission', async () => {
     // The guard that makes "required" mean anything: without it the renderer hands in a
     // required leaf and gets an installed-but-broken app, and every other case still passes.
-    seedInstalled({ permissions: ['storage.get'], optionalPermissions: ['notification.show'] })
+    seedInstalled({ permissions: ['storage.get'], optionalPermissions: ['file.save'] })
 
     await expect(revokeMiniAppGrant(APP_ID, 'storage.get')).rejects.toThrow(/optional/i)
     expect(listGrants(APP_ID)).toContain('storage.get')

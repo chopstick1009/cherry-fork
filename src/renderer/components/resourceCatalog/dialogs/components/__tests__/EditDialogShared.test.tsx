@@ -132,8 +132,7 @@ describe('EditDialogShared', () => {
           permissionMode: 'default',
           modelId: null,
           prompt: '',
-          knowledgeBaseIds: [],
-          skillIds: []
+          knowledgeBaseIds: []
         }
       })
 
@@ -176,8 +175,7 @@ describe('EditDialogShared', () => {
           permissionMode: 'default',
           modelId: null,
           prompt: '',
-          knowledgeBaseIds: [],
-          skillIds: []
+          knowledgeBaseIds: []
         }
       })
 

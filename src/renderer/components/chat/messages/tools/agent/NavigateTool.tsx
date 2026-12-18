@@ -13,7 +13,6 @@ const ROUTE_LABELS: Record<string, { icon: string; labelKey: string }> = {
   '/app/chat': { icon: '💬', labelKey: 'agent.session.group.conversation' },
   '/settings/general': { icon: '⚙️', labelKey: 'settings.general.common.title' },
   '/settings/provider': { icon: '🔑', labelKey: 'settings.provider.title' },
-  '/settings/model': { icon: '🤖', labelKey: 'settings.model' },
   '/settings/appearance': { icon: '🎨', labelKey: 'settings.appearance.title' },
   '/settings/data': { icon: '💾', labelKey: 'settings.data.title' },
   '/settings/archive': { icon: '🗃️', labelKey: 'settings.data.trash.title' },
@@ -26,7 +25,6 @@ const ROUTE_LABELS: Record<string, { icon: string; labelKey: string }> = {
   },
   '/settings/ocr': { icon: '🔤', labelKey: 'settings.tool.file_processing.features.image_to_text.title' },
   '/settings/shortcut': { icon: '⌨️', labelKey: 'settings.shortcuts.title' },
-  '/settings/skills': { icon: '🧰', labelKey: 'settings.skills.title' },
   '/settings/usage': { icon: '📊', labelKey: 'settings.usage.title' },
   '/settings/profile': { icon: '👤', labelKey: 'settings.profile.title' }
 }

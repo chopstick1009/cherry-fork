@@ -55,7 +55,6 @@ import { isAnthropicOfficialHost, with1mSuffix } from './contextWindowSuffix'
 import { createClaudeCodeQueryOptions } from './queryOptions'
 import {
   buildClaudeCodeSessionSettings,
-  buildSkillWhitelist,
   getClaudeCodeLoginShellEnvironment,
   type McpServerSnapshotMap
 } from './settingsBuilder'
@@ -124,7 +123,6 @@ function gatewayBypassRule(route: Pick<ClaudeCodeRouteFacts, 'branch' | 'baseUrl
 interface ConnectionMaterializationFacts {
   route: ClaudeCodeRouteFacts
   mcp: unknown[]
-  skills: string[]
   notificationContext: AgentNotificationContext
   compactionPercent?: number
   contextWindow: number | null
@@ -261,7 +259,7 @@ export function toolPolicyFactsEqual(a: ToolPolicyFacts, b: ToolPolicyFacts): bo
 /**
  * Staleness identity of an agent-session runtime connection, derived read-only at connect time and
  * re-derived at reconcile time. `rebuildSignature` covers everything baked into the spawned
- * subprocess (route/env, cwd, prompt inputs, skills whitelist, MCP definitions, credential
+ * subprocess (route/env, cwd, prompt inputs, MCP definitions, credential
  * fingerprint); `live` carries the hot-appliable facts, diffed per key by the connection's reconcile.
  *
  * NOTE: `agent.mcps` and `agent.disabledTools` feed BOTH groups on purpose — their policy-gating
@@ -342,7 +340,7 @@ export async function deriveConnectionConfig(
   } catch (error) {
     // Deleted provider/model rows — the connection cannot be rebuilt to a valid target, so it is
     // invalid rather than merely stale. A knowledge-scope change also routes here on every rebuild
-    // check, so an unexpected throw (missing workspace, skill-whitelist I/O) would otherwise end the
+    // check, so an unexpected throw (missing workspace, configuration I/O) would otherwise end the
     // turn as `paused` with no trace at all — log before swallowing.
     logger.warn('Failed to derive connection config; treating the connection as unroutable', {
       sessionId,
@@ -409,7 +407,6 @@ async function deriveConnectionConfigFromSnapshot(
         fastMode && isSupportFastMode(provider, model) && provider.fastMode.transport === 'claude-code'
     }
   }
-  const skills = materialized?.skills ?? (await buildSkillWhitelist(agent, cwd))
   const notificationContext = materialized?.notificationContext ?? resolveAgentNotificationContext(session.id, agent.id)
   const proxyEnvironmentFingerprint =
     materialized?.proxyEnvironmentFingerprint ?? (await deriveAgentProxyEnvironmentFingerprint(agent, routeFacts))
@@ -442,7 +439,6 @@ async function deriveConnectionConfigFromSnapshot(
     computerUseEnabled: application.get('PreferenceService').get('app.computer_use.agent_control.enabled'),
     builtinRole: agent.configuration?.builtin_role ?? null,
     bootstrapCompleted: agent.configuration?.bootstrap_completed ?? null,
-    skills: [...skills].sort(),
     envVars: Object.entries(agent.configuration?.env_vars ?? {})
       .filter(([key]) => !isAgentProxyEnvironmentKey(key))
       .sort(([a], [b]) => a.localeCompare(b)),
@@ -536,8 +532,8 @@ export async function buildClaudeCodeQueryRequestForAgentSession(
   const { providerId, modelId } = parseUniqueModelId(uniqueModelId)
   const provider = providerService.getByProviderId(providerId)
   const model = modelService.getByKey(providerId, modelId)
-  // Freeze the model metadata that configures this subprocess. Re-reading it after async route,
-  // settings, and skill materialization can otherwise make the baseline describe a different
+  // Freeze the model metadata that configures this subprocess. Re-reading it after async route
+  // and settings materialization can otherwise make the baseline describe a different
   // compaction window from the one actually passed to Claude Code.
   const compactionPercent = taskCompactionPercent(session)
   const contextWindow = model.contextWindow
@@ -601,8 +597,8 @@ export async function buildClaudeCodeQueryRequestForAgentSession(
     route,
     { reasoningEffort, serviceTier, fastMode }
   )
-  // Capture the baseline from the exact route, MCP rows, agent snapshot, and skill list that
-  // materialized this request. This runs after route materialization so a first-use gateway key is
+  // Capture the baseline from the exact route, MCP rows, and agent snapshot that materialized this
+  // request. This runs after route materialization so a first-use gateway key is
   // already persisted and the connect-time fingerprint matches later pure reconciles.
   const connectionConfig = await deriveConnectionConfigFromSnapshot(
     session,
@@ -614,7 +610,6 @@ export async function buildClaudeCodeQueryRequestForAgentSession(
     {
       route: toConnectionRouteFacts(route),
       mcp: deriveMcpDefinitionFacts(agent.mcps, mcpServerSnapshots),
-      skills: settings.skills ?? [],
       notificationContext,
       compactionPercent,
       contextWindow: contextWindow ?? null,

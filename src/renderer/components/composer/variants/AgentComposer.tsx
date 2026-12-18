@@ -1,4 +1,4 @@
-import { ScanLine, Settings2, Terminal, ToolCase } from 'lucide-react'
+import { ScanLine, Terminal } from 'lucide-react'
 import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -24,12 +24,7 @@ import {
   useComposerToolLauncherVersion,
   useComposerToolState
 } from '@renderer/components/composer/ComposerToolRuntime'
-import {
-  ComposerPanelSymbol,
-  getQuickPanelSearchAliases,
-  prepareComposerQuickPanelSearch
-} from '@renderer/components/composer/quickPanel'
-import type { ComposerToolFooterAction, ComposerToolLauncher } from '@renderer/components/composer/toolLauncher'
+import { ComposerPanelSymbol, getQuickPanelSearchAliases } from '@renderer/components/composer/quickPanel'
 import { isMcpToolbarActive } from '@renderer/components/composer/tools/definitions/mcpToolbarState'
 import { getComposerToolConfig } from '@renderer/components/composer/tools/registry'
 import type { ToolContext } from '@renderer/components/composer/tools/types'
@@ -40,15 +35,8 @@ import {
   resolveSupportedReasoningEffort,
   resolveSupportedServiceTier
 } from '@renderer/components/ModelSpeedControl'
-import {
-  type QuickPanelInputAdapter,
-  type QuickPanelListItem,
-  useOptionalQuickPanel
-} from '@renderer/components/QuickPanel'
-import {
-  openResourceEditDialog,
-  ResourceEditDialogEventHost
-} from '@renderer/components/resourceCatalog/dialogs/ResourceEditDialogEventHost'
+import { type QuickPanelListItem, useOptionalQuickPanel } from '@renderer/components/QuickPanel'
+import { ResourceEditDialogEventHost } from '@renderer/components/resourceCatalog/dialogs/ResourceEditDialogEventHost'
 import { usePreference } from '@renderer/data/hooks/usePreference'
 import { useUpdateAgent } from '@renderer/hooks/agent/useAgent'
 import { useAgentModelFilter } from '@renderer/hooks/agent/useAgentModelFilter'
@@ -58,10 +46,8 @@ import { useAgentSessionSlashCommands } from '@renderer/hooks/agent/useAgentSess
 import { useUpdateSession } from '@renderer/hooks/agent/useSession'
 import { useCommandHandler } from '@renderer/hooks/command'
 import { useIsActiveTab } from '@renderer/hooks/tab'
-import { useCherryCloudQuotaExhaustion } from '@renderer/hooks/useCherryCloudQuotaExhaustion'
 import { useKnowledgeBases } from '@renderer/hooks/useKnowledgeBase'
 import { useLatest } from '@renderer/hooks/useLatest'
-import { useAvailableSkills } from '@renderer/hooks/useSkills'
 import { useTimer } from '@renderer/hooks/useTimer'
 import { useTopicStreamStatus } from '@renderer/hooks/useTopicStreamStatus'
 import { ipcApi } from '@renderer/ipc'
@@ -89,11 +75,8 @@ import type { CherryMessagePart, CherryUIMessage, FileUIPart } from '@shared/dat
 import type { Model, ServiceTierSelection } from '@shared/data/types/model'
 import { getKnowledgeBaseIdsFromParts, withKnowledgeScopePart } from '@shared/data/types/uiParts'
 import { type AbsoluteFilePath, AbsoluteFilePathSchema } from '@shared/types/file'
-import type { LocalSkill } from '@shared/types/skill'
 
-import { CherryCloudQuotaNotice } from '../CherryCloudQuotaNotice'
 import { useComposerLayerActive } from '../ComposerContext'
-import { excludeComposerDraftTokens } from '../composerDraft'
 import type { ComposerInputFilePreviewAction } from '../filePreview'
 import { createComposerFolderToken } from '../folderToken'
 import type { InputHistoryDirection } from '../inputHistoryNavigation'
@@ -117,8 +100,6 @@ import {
   appendConversationDraft,
   getAgentDraftCacheKey,
   getAgentDraftTokens,
-  getCachedSkillTokens,
-  getSkillFromCachedToken,
   readAgentDraftCache,
   type RestoredAgentComposerDraftCache,
   writeAgentDraftCache
@@ -132,7 +113,6 @@ import {
   agentComposerTokenId,
   agentFileToComposerToken,
   agentKnowledgeBaseToComposerToken,
-  agentSkillToComposerToken,
   getAgentComposerTokenIds
 } from './agentComposerTokens'
 import { createEditableMessageDraft } from './chat/messageEditingDraft'
@@ -150,29 +130,8 @@ import { useScreenshotChat } from './shared/useScreenshotChat'
 
 const logger = loggerService.withContext('AgentComposer')
 
-const AGENT_SKILLS_LAUNCHER_ID = 'agent-skills'
 const AGENT_NEW_SESSION_TOOL_ID = 'composer:new-session'
 const EMPTY_ACCESSIBLE_PATHS: readonly AbsoluteFilePath[] = []
-
-const createSkillQuickPanelItems = (
-  skills: readonly LocalSkill[],
-  options: {
-    skillLabel: string
-    onInsertSkill: (skill: LocalSkill, inputAdapter?: QuickPanelInputAdapter) => void
-  }
-): QuickPanelListItem[] => {
-  return skills.map((skill) => ({
-    id: agentComposerTokenId.skill(skill),
-    label: skill.name,
-    description: skill.description ?? undefined,
-    icon: <ToolCase size={16} />,
-    filterText: [skill.name, skill.description].filter(Boolean).join(' '),
-    searchAliases: [options.skillLabel],
-    action: ({ inputAdapter }) => {
-      options.onInsertSkill(skill, inputAdapter)
-    }
-  }))
-}
 
 type AgentComposerSessionSnapshot = {
   workspace?: AgentConversationWorkspace | null
@@ -310,8 +269,7 @@ const AgentComposerRoot = ({
         files: edited?.files ?? [],
         knowledgeBaseIds: getKnowledgeBaseIdsFromParts(launchOptions?.initialParts ?? []) ?? [],
         workspaceKey,
-        agentId,
-        shouldValidateSkills: false
+        agentId
       }
     }
     initialDraftRef.current = { instanceKey: scopedComposerInstanceKey, draft }
@@ -547,8 +505,6 @@ const AgentComposerInner = ({
   resolvedWorkspaceWarning
 }: InnerProps) => {
   const { updateAgent } = useUpdateAgent()
-  const quotaExhaustion = useCherryCloudQuotaExhaustion(model, true)
-  const quotaBlocksSend = !!quotaExhaustion && quotaExhaustion.reason !== 'unknown'
   const { updateSession } = useUpdateSession()
   const scope = TopicType.Session
   const config = getComposerToolConfig(scope)
@@ -581,10 +537,7 @@ const AgentComposerInner = ({
   const isModelUnavailable = Boolean(agent) && !model && !modelPending
   const missingModelMessage = isModelUnavailable ? t('code.model_required') : undefined
   const { setTimeoutTimer, clearTimeoutTimer } = useTimer()
-  const pinnedLauncherIds = useMemo(
-    () => pinnedToolIds.map((id) => (id === 'skills' ? AGENT_SKILLS_LAUNCHER_ID : id)),
-    [pinnedToolIds]
-  )
+  const pinnedLauncherIds = pinnedToolIds
   const configuredReasoningEffort = agent?.configuration?.reasoning_effort ?? 'default'
   const canonicalReasoningEffort = model
     ? (resolveReasoningEffortForModel(model, configuredReasoningEffort) ?? 'default')
@@ -631,10 +584,6 @@ const AgentComposerInner = ({
   const activeServiceTierOverride = serviceTierOverride?.agentId === agent?.id ? serviceTierOverride : null
   const serviceTier = activeServiceTierOverride?.value ?? canonicalServiceTier
   const [fastMode, setFastMode] = useState(false)
-  const [selectedSkills, setSelectedSkills] = useState<LocalSkill[]>(() =>
-    getCachedSkillTokens(initialDraft.tokens).map(getSkillFromCachedToken)
-  )
-  const [shouldValidateSkills, setShouldValidateSkills] = useState(initialDraft.shouldValidateSkills)
   const [text, setTextState] = useState(() => initialDraft.text)
   const [draftTokens, setDraftTokens] = useState<ComposerSerializedToken[]>(() => initialDraft.tokens)
   const supportsPlan = !!agent && getPermissionModeCards(agent.type).some((card) => card.mode === 'plan')
@@ -655,7 +604,6 @@ const AgentComposerInner = ({
   })
   const accessiblePaths = sessionData?.accessiblePaths ?? EMPTY_ACCESSIBLE_PATHS
   const enableResourceMention = accessiblePaths.length > 0
-  const userWorkspacePath = workspace?.type === 'user' ? workspace.path : undefined
   const workspaceWarning = resolvedWorkspaceWarning ?? undefined
   const compaction = useAgentSessionCompaction(sessionId)
   const quickPanel = useOptionalQuickPanel()
@@ -665,31 +613,14 @@ const AgentComposerInner = ({
   }, [dispatchLauncher, getLaunchers, quickPanel])
   const rootPanelVisible =
     layerActive && Boolean(quickPanel?.isVisible && quickPanel.symbol === ComposerPanelSymbol.Root)
-  const skillsPanelVisible =
-    layerActive && Boolean(quickPanel?.isVisible && quickPanel.symbol === AGENT_SKILLS_LAUNCHER_ID)
   const knowledgeBasePanelVisible = Boolean(
     layerActive && quickPanel?.isVisible && quickPanel.symbol === ComposerPanelSymbol.KnowledgeBase
   )
-  const skillsDataEnabled =
-    selectedSkills.length > 0 ||
-    getAgentComposerTokenIds(draftTokens, 'skill').size > 0 ||
-    rootPanelVisible ||
-    skillsPanelVisible
   const knowledgeBasesDataEnabled =
     selectedKnowledgeBases.length > 0 ||
     getAgentComposerTokenIds(draftTokens, 'knowledge').size > 0 ||
     rootPanelVisible ||
     knowledgeBasePanelVisible
-  const {
-    skills: availableSkills,
-    loading: isAvailableSkillsLoading,
-    error: availableSkillsError,
-    refresh: refreshAvailableSkills
-  } = useAvailableSkills(agentId, userWorkspacePath, { enabled: skillsDataEnabled })
-  const skillByFilename = useMemo(
-    () => new Map(availableSkills.map((skill) => [skill.filename, skill])),
-    [availableSkills]
-  )
   const { bases: allKnowledgeBases, isLoading: isKnowledgeBasesLoading } = useKnowledgeBases({
     enabled: knowledgeBasesDataEnabled
   })
@@ -708,37 +639,6 @@ const AgentComposerInner = ({
     [clearTimeoutTimer]
   )
 
-  useEffect(() => {
-    if (!shouldValidateSkills || isAvailableSkillsLoading || availableSkillsError) return
-
-    const draft = { text, tokens: draftTokens }
-    const validatedDraft = excludeComposerDraftTokens(draft, (token) => {
-      if (token.kind !== 'skill') return false
-      return !skillByFilename.has(getSkillFromCachedToken(token).filename)
-    })
-    if (validatedDraft !== draft) {
-      actionsRef.current.replaceDraft(validatedDraft)
-      setText(validatedDraft.text)
-      setDraftTokens(validatedDraft.tokens)
-      draftTokensRef.current = validatedDraft.tokens
-    }
-    setSelectedSkills(
-      getCachedSkillTokens(validatedDraft.tokens).flatMap((token) => {
-        const skill = skillByFilename.get(getSkillFromCachedToken(token).filename)
-        return skill ? [skill] : []
-      })
-    )
-    setShouldValidateSkills(false)
-  }, [
-    actionsRef,
-    availableSkillsError,
-    draftTokens,
-    isAvailableSkillsLoading,
-    setText,
-    shouldValidateSkills,
-    skillByFilename,
-    text
-  ])
   const filesRef = useLatest(files)
   const selectedKnowledgeBasesRef = useLatest(selectedKnowledgeBases)
   const inputHistoryToolsRef = useRef<InputHistoryToolSnapshot | null>(null)
@@ -750,11 +650,10 @@ const AgentComposerInner = ({
       setText(historyDraft.text)
       setDraftTokens(nextDraftTokens)
       draftTokensRef.current = nextDraftTokens
-      setSelectedSkills(getCachedSkillTokens(nextDraftTokens).map(getSkillFromCachedToken))
 
       if (options.source === 'history') {
-        // A recalled entry is plain text with no tokens, so every managed pick steps aside — skills
-        // and files already do. A live knowledge selection would re-insert its chip on top of the
+        // A recalled entry is plain text with no tokens, so every managed pick steps aside — files
+        // already do. A live knowledge selection would re-insert its chip on top of the
         // sentence the entry already carries, sending the same attachment claim twice.
         inputHistoryToolsRef.current ??= {
           files: filesRef.current,
@@ -830,8 +729,7 @@ const AgentComposerInner = ({
       files,
       knowledgeBaseIds: knowledgeBaseIdsRef.current,
       workspaceKey,
-      agentId,
-      shouldValidateSkills
+      agentId
     })
   }, [
     actionsRef,
@@ -845,8 +743,7 @@ const AgentComposerInner = ({
     knowledgeBaseIdsRef,
     syncKnowledgeBaseIds,
     text,
-    workspaceKey,
-    shouldValidateSkills
+    workspaceKey
   ])
 
   const persistFinalDraft = useEffectEvent(() => {
@@ -860,8 +757,7 @@ const AgentComposerInner = ({
       files: filesRef.current,
       knowledgeBaseIds: knowledgeBaseIdsRef.current,
       workspaceKey,
-      agentId,
-      shouldValidateSkills
+      agentId
     })
   })
   useEffect(() => () => persistFinalDraft(), [draftCacheKey, draftPersistenceEnabled, workspaceKey])
@@ -869,17 +765,9 @@ const AgentComposerInner = ({
   const tokens = useMemo(
     () => [
       ...files.map(agentFileToComposerToken),
-      ...selectedKnowledgeBasesInScope.map(agentKnowledgeBaseToComposerToken),
-      ...selectedSkills.map(agentSkillToComposerToken)
+      ...selectedKnowledgeBasesInScope.map(agentKnowledgeBaseToComposerToken)
     ],
-    [files, selectedKnowledgeBasesInScope, selectedSkills]
-  )
-  const resolveSkillMarker = useCallback(
-    (marker: string): ComposerDraftToken | null => {
-      const skill = skillByFilename.get(marker)
-      return skill ? agentSkillToComposerToken(skill) : null
-    },
-    [skillByFilename]
+    [files, selectedKnowledgeBasesInScope]
   )
 
   const handleSurfaceActionsChange = useCallback(
@@ -989,96 +877,10 @@ const AgentComposerInner = ({
     return () => window.cancelAnimationFrame(frameId)
   }, [actionsRef, launchOptions?.initialDraft])
 
-  const insertSkillToken = useCallback(
-    (skill: LocalSkill, inputAdapter?: QuickPanelInputAdapter) => {
-      if (!inputAdapter?.insertToken) return
-
-      const token = agentSkillToComposerToken(skill)
-      const exists = selectedSkills.some((selectedSkill) => agentComposerTokenId.skill(selectedSkill) === token.id)
-      if (!exists) {
-        inputAdapter.insertToken(token)
-        setSelectedSkills((prev) =>
-          prev.some((selectedSkill) => agentComposerTokenId.skill(selectedSkill) === token.id) ? prev : [...prev, skill]
-        )
-      }
-      inputAdapter.focus()
-    },
-    [selectedSkills]
-  )
-
-  const skillManageFooterAction = useMemo<ComposerToolFooterAction>(() => {
-    const label = t('plugins.manage_skills')
-    return {
-      id: 'agent-skills:manage',
-      panelSymbol: AGENT_SKILLS_LAUNCHER_ID,
-      order: 10,
-      label,
-      ariaLabel: label,
-      tooltip: label,
-      icon: <Settings2 size={16} />,
-      action: () => openResourceEditDialog({ kind: 'agent', id: agentId, initialTab: 'tools.skills' })
-    }
-  }, [agentId, t])
-
-  const skillLabel = t('plugins.skills')
-  const skillItems = useMemo<QuickPanelListItem[]>(
-    () =>
-      createSkillQuickPanelItems(availableSkills, {
-        skillLabel,
-        onInsertSkill: insertSkillToken
-      }),
-    [availableSkills, insertSkillToken, skillLabel]
-  )
-  const skillsLauncher = useMemo<ComposerToolLauncher>(() => {
-    return {
-      id: AGENT_SKILLS_LAUNCHER_ID,
-      kind: 'panel',
-      sources: ['root-panel'],
-      order: 40,
-      label: skillLabel,
-      icon: <ToolCase />,
-      searchAliases: [skillLabel],
-      panelSymbol: AGENT_SKILLS_LAUNCHER_ID,
-      rootSearchItems: skillItems.map((item) => ({ ...item, suffix: skillLabel })),
-      action: ({ inputAdapter, parentPanel, queryAnchor, quickPanel, triggerInfo }) => {
-        void refreshAvailableSkills().catch((error) => {
-          logger.warn('Failed to refresh available skills when opening the skills panel', { error })
-        })
-        quickPanel.open({
-          title: skillLabel,
-          list: skillItems,
-          symbol: AGENT_SKILLS_LAUNCHER_ID,
-          parentPanel,
-          ...prepareComposerQuickPanelSearch({ inputAdapter, queryAnchor, triggerInfo })
-        })
-      }
-    }
-  }, [refreshAvailableSkills, skillItems, skillLabel])
-
-  useEffect(
-    () => toolsRegistry.registerLaunchers(AGENT_SKILLS_LAUNCHER_ID, [skillsLauncher], [skillManageFooterAction]),
-    [skillManageFooterAction, skillsLauncher, toolsRegistry]
-  )
-
-  // Keep an already-open skills submenu in sync once a refresh resolves — the launcher action opens
-  // it with the current (possibly stale) closure, so an externally installed/removed skill would
-  // otherwise only appear on the next open (mirrors the MCP status panel).
-  const updateQuickPanelList = quickPanel?.updateList
-  useEffect(() => {
-    if (!skillsPanelVisible || !updateQuickPanelList) return
-    updateQuickPanelList(skillItems)
-  }, [skillsPanelVisible, skillItems, updateQuickPanelList])
-
   useEffect(
     () => toolsRegistry.registerLaunchers('composer-toolbar-settings', [], [customizeFooterAction]),
     [customizeFooterAction, toolsRegistry]
   )
-
-  const handleRootPanelOpen = useCallback(() => {
-    void refreshAvailableSkills().catch((error) => {
-      logger.warn('Failed to refresh available skills when opening root panel', { error })
-    })
-  }, [refreshAvailableSkills])
 
   useComposerQuoteInsertion(actionsRef)
   useComposerSelectionReferenceInsertion(actionsRef, sessionTopicId)
@@ -1263,9 +1065,7 @@ const AgentComposerInner = ({
     [agent, updateAgent]
   )
 
-  // File reconcile (prune + dedup) is owned by attachmentTool via the tools DI seam. Skill
-  // reconcile stays here (agent-only, no shared duplication) alongside the editor draft-token
-  // cache snapshot, which is variant state.
+  // File reconcile (prune + dedup) is owned by attachmentTool via the tools DI seam.
   const reconcileTokens = useComposerTokenReconcile({ scope, model, session: toolsSession })
   const handleTokensChange = useCallback(
     (draftTokens: readonly ComposerSerializedToken[]) => {
@@ -1273,32 +1073,8 @@ const AgentComposerInner = ({
       setDraftTokens(nextDraftTokens)
       draftTokensRef.current = nextDraftTokens
       reconcileTokens(draftTokens)
-
-      const skillTokenIds = getAgentComposerTokenIds(draftTokens, 'skill')
-      const skillTokens = draftTokens.filter((token) => token.kind === 'skill')
-      setSelectedSkills((prev) => {
-        const next = prev.filter((skill) => skillTokenIds.has(agentComposerTokenId.skill(skill)))
-        const nextIds = new Set(next.map(agentComposerTokenId.skill))
-        let changed = next.length !== prev.length
-
-        for (const token of skillTokens) {
-          const skill = availableSkills.find((candidate) => {
-            const candidateId = agentComposerTokenId.skill(candidate)
-            return candidateId === token.id || candidate.name === token.label || candidate.filename === token.label
-          })
-          if (!skill) continue
-
-          const skillId = agentComposerTokenId.skill(skill)
-          if (nextIds.has(skillId)) continue
-          next.push(skill)
-          nextIds.add(skillId)
-          changed = true
-        }
-
-        return changed ? next : prev
-      })
     },
-    [availableSkills, reconcileTokens]
+    [reconcileTokens]
   )
 
   const resolvedNewlineShortcut = resolveNewlineShortcut(newlineShortcut, sendMessageShortcut)
@@ -1397,8 +1173,6 @@ const AgentComposerInner = ({
     releaseFollowupEditRef.current()
     setText('')
     setFiles([])
-    setSelectedSkills([])
-    setShouldValidateSkills(false)
     setDraftTokens([])
     draftTokensRef.current = []
     if (draftPersistenceEnabled) {
@@ -1458,12 +1232,10 @@ const AgentComposerInner = ({
       !layerActive ||
       sendDisabled ||
       isDirectSending ||
-      quotaBlocksSend ||
       !!launchOptions ||
       text.length > 0 ||
       draftTokens.length > 0 ||
       files.length > 0 ||
-      selectedSkills.length > 0 ||
       selectedKnowledgeBases.length > 0 ||
       queuedFollowups.length > 0
   })
@@ -1487,7 +1259,6 @@ const AgentComposerInner = ({
       draftTokensRef.current = nextDraftTokens
       setText(item.draft.text)
       setFiles((item.payload.attachments as ComposerAttachment[] | undefined) ?? [])
-      setSelectedSkills(getCachedSkillTokens(nextDraftTokens).map(getSkillFromCachedToken))
       restoreKnowledgeBaseSelection(getKnowledgeBaseIdsFromParts(item.payload.userMessageParts) ?? [])
       handleReasoningEffortChange(item.payload.reasoningEffort ?? 'default')
       handleServiceTierChange(item.payload.serviceTier ?? 'standard')
@@ -1598,7 +1369,6 @@ const AgentComposerInner = ({
   const mcpToolbarActive = isMcpToolbarActive({ scope: TopicType.Session, agent })
   const toolbarCustomTools = useMemo<ComposerToolbarCustomTool[]>(() => {
     const newSessionLabel = t('agent.session.new')
-    const skillLabel = t('plugins.skills')
     const slashCommandsLabel = t('chat.input.slash_commands.title')
     return [
       ...(screenshotEnabled
@@ -1625,13 +1395,6 @@ const AgentComposerInner = ({
             }
           ]
         : []),
-      {
-        id: 'skills',
-        label: skillLabel,
-        icon: <ToolCase size={18} aria-hidden />,
-        onSelect: ({ unifiedPanelControl }) =>
-          unifiedPanelControl?.open({ launcherId: AGENT_SKILLS_LAUNCHER_ID, searchText: skillLabel })
-      },
       {
         id: 'slash-commands',
         label: slashCommandsLabel,
@@ -1749,7 +1512,6 @@ const AgentComposerInner = ({
           }
           onTokensChange={handleTokensChange}
           resolveKnowledgeBaseMarker={resolveKnowledgeBaseMarker}
-          resolveSkillMarker={resolveSkillMarker}
           placeholder={placeholderText}
           promptSuggestion={promptSuggestion.text}
           onDismissPromptSuggestion={promptSuggestion.dismiss}
@@ -1761,8 +1523,7 @@ const AgentComposerInner = ({
             hasPendingReference ||
             modelPending ||
             !!missingModelMessage ||
-            quotaBlocksSend ||
-            (text.trim().length === 0 && files.length === 0 && selectedSkills.length === 0)
+            (text.trim().length === 0 && files.length === 0)
           }
           sendBlockedReason={
             sendDisabled || isDirectSending || hasPendingReference ? t('common.loading') : missingModelMessage
@@ -1776,7 +1537,6 @@ const AgentComposerInner = ({
           onShiftTab={supportsPlan ? togglePlanMode : undefined}
           queueContent={
             <>
-              {quotaExhaustion ? <CherryCloudQuotaNotice exhaustion={quotaExhaustion} /> : null}
               {compaction.status === 'failed' && (
                 <Alert
                   type="warning"
@@ -1827,7 +1587,6 @@ const AgentComposerInner = ({
           toolLaunchersVersion={toolLaunchersVersion}
           suggestionSources={resourceMentionSources}
           rootPanelLeadingItems={rootPanelNewSessionItems}
-          onRootPanelOpen={handleRootPanelOpen}
           onToolLauncherSelect={(launcher, options) => dispatchLauncher(launcher, options)}
           sendAccessory={sendAccessory}
           compactWhenSingleLine={compactWhenSingleLine}

@@ -32,7 +32,6 @@ declare global {
     ai: CherryAi
     storage: CherryStorage
     file: CherryFile
-    notification: CherryNotification
     network: CherryNetwork
     clipboard: CherryClipboard
     /** The only inbound channel. Returns an unsubscribe function. */
@@ -110,11 +109,6 @@ declare global {
     getInfo(): Promise<{ appId: string; version: string; hostVersion: string; locale: string }>
     /** Every DECLARED leaf and whether it is granted right now. Needs no permission itself. */
     getPermissions(): Promise<Record<string, boolean>>
-  }
-
-  interface CherryNotification {
-    /** Over-long `title` / `body` are truncated, not rejected. */
-    show(params: { title: string; body?: string }): Promise<{ ok: true }>
   }
 
   /** Plain text, both ways, and only while the app is visible and has keyboard focus — a background app is refused. */

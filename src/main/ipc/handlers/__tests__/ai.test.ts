@@ -19,7 +19,6 @@ const {
   messageService,
   createAgent,
   createBuiltinAssistantSession,
-  createBuiltinSkillSession,
   createBuiltinSupportSession,
   openRequestPath
 } = vi.hoisted(() => ({
@@ -30,7 +29,6 @@ const {
   messageService: { getById: vi.fn() },
   createAgent: vi.fn(),
   createBuiltinAssistantSession: vi.fn(),
-  createBuiltinSkillSession: vi.fn(),
   createBuiltinSupportSession: vi.fn(),
   openRequestPath: vi.fn()
 }))
@@ -42,7 +40,6 @@ vi.mock('@data/services/MessageService', () => ({ messageService }))
 vi.mock('@main/services/file', () => ({ openRequestPath }))
 vi.mock('@main/ai/agents/createAgent', () => ({ createAgent }))
 vi.mock('@main/ai/agents/createBuiltinAssistantSession', () => ({ createBuiltinAssistantSession }))
-vi.mock('@main/ai/agents/createBuiltinSkillSession', () => ({ createBuiltinSkillSession }))
 vi.mock('@main/ai/agents/createBuiltinSupportSession', () => ({ createBuiltinSupportSession }))
 vi.mock('@main/ai/agents/AgentLifecycleService', () => ({
   AgentSessionArchiveBusyError: class AgentSessionArchiveBusyError extends Error {
@@ -113,7 +110,6 @@ const windowManager = { getWindow: vi.fn() }
 beforeEach(() => {
   vi.clearAllMocks()
   createAgent.mockImplementation(async (request: object) => ({ id: 'agent-1', ...request }))
-  createBuiltinSkillSession.mockReturnValue({ id: 'skill-session', agentId: 'cherry-assistant' })
   createBuiltinSupportSession.mockReturnValue({ id: 'feedback-session', agentId: 'cherry-support' })
   // The ownership gate's happy path: entries with the tool-output store's fixed attributes.
   fileEntryService.findById.mockReturnValue({
@@ -251,13 +247,6 @@ describe('aiHandlers', () => {
     await expect(
       aiHandlers['ai.agent.assistant_session.create']({ workspace: { type: 'user', workspaceId: 'gone' } }, ctx)
     ).rejects.toMatchObject({ code: aiErrorCodes.AI_AGENT_WORKSPACE_NOT_FOUND })
-  })
-
-  it('delegates Skill-session creation with the selected Skill and returns its id', async () => {
-    const result = await aiHandlers['ai.agent.skill_session.create']({ skillId: 'skill-1' }, ctx)
-
-    expect(createBuiltinSkillSession).toHaveBeenCalledExactlyOnceWith('skill-1')
-    expect(result).toEqual({ sessionId: 'skill-session' })
   })
 
   it('generate_text forwards the request and returns the AiService result', async () => {

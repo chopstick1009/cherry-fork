@@ -12,7 +12,6 @@ import { cacheService } from '@data/CacheService'
 import { MessageEditingProvider, useMessageEditing } from '@renderer/components/chat/editing/MessageEditingContext'
 import type * as ModelSpeedControlModule from '@renderer/components/ModelSpeedControl'
 import { QuickPanelProvider } from '@renderer/components/QuickPanel'
-import type { CherryCloudQuotaExhaustion } from '@renderer/hooks/useCherryCloudQuotaExhaustion'
 import type * as UseProviderModule from '@renderer/hooks/useProvider'
 import { toast } from '@renderer/services/toast'
 import { voiceTargetManager } from '@renderer/services/voice'
@@ -30,7 +29,6 @@ import type { ComposerToolFooterAction } from '../../toolLauncher'
 import ChatComposer, { ChatHomeComposer, ChatPlacementComposer } from '../ChatComposer'
 
 const mocks = vi.hoisted(() => ({
-  quotaExhaustion: null as CherryCloudQuotaExhaustion | null,
   exhaustedTargets: new Set<string>(),
   availabilityRevision: 1,
   createTopic: vi.fn(),
@@ -392,13 +390,6 @@ vi.mock('../SelectedModelsTrigger', () => ({
   )
 }))
 
-vi.mock('@renderer/components/cherryCloud/CherryCloudModelSelector', async () => {
-  const selector = await import('@renderer/components/ModelSelector')
-  return {
-    CherryCloudModelSelector: selector.ModelSelector
-  }
-})
-
 vi.mock('@renderer/components/ModelSelector', () => ({
   getProviderDisplayName: (provider: Provider) => provider.name,
   ModelSelector: (props: any) => {
@@ -570,19 +561,6 @@ vi.mock('@renderer/hooks/useProvider', async (importOriginal) => {
   }
 })
 
-vi.mock('@renderer/hooks/useCherryCloudModelAvailability', () => ({
-  useCherryCloudModelAvailability: () => ({
-    availabilityFreshness: 'fresh',
-    scopeId: 'account-scope',
-    revision: mocks.availabilityRevision,
-    isModelUnavailable: (model: Pick<Model, 'id' | 'providerId'>) => mocks.exhaustedTargets.has(model.id)
-  })
-}))
-
-vi.mock('@renderer/hooks/useCherryCloudQuotaExhaustion', () => ({
-  useCherryCloudQuotaExhaustion: () => mocks.quotaExhaustion
-}))
-
 vi.mock('@renderer/hooks/command', () => ({
   useCommandRuntime: () => ({ execute: vi.fn() }),
   useCommandHandler: (command: string, handler: () => void, options?: { enabled?: boolean }) => {
@@ -709,7 +687,6 @@ const originalFetch = globalThis.fetch
 
 describe('ChatComposer', () => {
   beforeEach(() => {
-    mocks.quotaExhaustion = null
     mocks.exhaustedTargets.clear()
     mocks.availabilityRevision = 1
     globalThis.fetch = vi.fn(async () => ({
@@ -910,17 +887,6 @@ describe('ChatComposer', () => {
     MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', '')
   })
 
-  it('blocks sending and shows the quota notice while the current model is out of quota', () => {
-    mocks.quotaExhaustion = { reason: 'quota_exhausted', isFreeModel: true, isSubscribed: false }
-
-    render(<ChatComposer topic={topic} onSend={vi.fn()} />)
-
-    expect(mocks.surfaceProps?.sendDisabled).toBe(true)
-    // The notice explains the block; a send-blocked toast would repeat it.
-    expect(mocks.surfaceProps?.sendBlockedReason).toBeUndefined()
-    render(<>{mocks.surfaceProps?.queueContent}</>)
-    expect(screen.getByRole('button', { name: 'settings.subscription.go_to_subscribe' })).toBeInTheDocument()
-  })
   it('appends a screenshot and its message to the draft without sending', async () => {
     const onSend = vi.fn()
     const metadata = {
@@ -2800,41 +2766,6 @@ describe('ChatComposer', () => {
     expect(forkAndResend).toHaveBeenCalled()
     // Edits do not represent new "things the user said" — they should not enter history.
     expect(MockUseCacheUtils.getPersistCacheValue('ui.composer.input_history')).toEqual([])
-  })
-
-  it('keeps save-only edits available out of quota while holding the resend', async () => {
-    mocks.quotaExhaustion = { reason: 'quota_exhausted', isFreeModel: true, isSubscribed: false }
-    const editMessage = vi.fn().mockResolvedValue(undefined)
-    const resend = vi.fn()
-    mocks.chatWrite = { pause: vi.fn(), editMessage, resend, forkAndResend: vi.fn() }
-    const message = {
-      id: 'msg-quota-edit',
-      role: 'user',
-      topicId: topic.id,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      status: 'success'
-    }
-
-    render(
-      <MessageEditingProvider>
-        <StartEditingOnMount message={message as any} parts={[{ type: 'text', text: 'original' }]} />
-        <ChatComposer topic={topic} onSend={vi.fn()} />
-      </MessageEditingProvider>
-    )
-    await waitFor(() => expect(mocks.surfaceProps?.editingState?.messageId).toBe('msg-quota-edit'))
-
-    await act(async () => {
-      await mocks.surfaceProps?.onSendDraft({ text: 'edited and resent', tokens: [] })
-    })
-    expect(editMessage).not.toHaveBeenCalled()
-    expect(resend).not.toHaveBeenCalled()
-
-    expect(mocks.surfaceProps?.sendDisabled).toBe(false)
-    await act(async () => {
-      await mocks.surfaceProps?.editingState?.onSave?.({ text: 'edited only', tokens: [] })
-    })
-    expect(editMessage).toHaveBeenCalledTimes(1)
-    expect(resend).not.toHaveBeenCalled()
   })
 
   it('saves an answer-only edit when the existing reasoning part is empty', async () => {
@@ -5528,9 +5459,6 @@ describe('ChatComposer', () => {
       const dock = getCapturedQueueDock
       expect(dock()?.props.items).toHaveLength(1)
       mocks.exhaustedTargets.add(capturedExhausted ? a.id : b.id)
-      mocks.quotaExhaustion = capturedExhausted
-        ? null
-        : { reason: 'quota_exhausted', isFreeModel: false, isSubscribed: true }
       mocks.mentionedModels = [b]
       mocks.topicPending = false
       mocks.topicFulfilled = true

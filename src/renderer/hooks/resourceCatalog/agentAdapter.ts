@@ -66,10 +66,7 @@ export function useAgentMutationsById(id: string) {
   const path = `/agents/${id}` as const
 
   const { trigger: updateTrigger } = useMutation('PATCH', path, {
-    // skillUpdates writes the agent_skill join table, which backs `GET /skills?agentId=…`
-    // (per-agent isEnabled projection) — refresh it so those lists don't go stale.
-    refresh: ({ args }) =>
-      args?.body?.skillUpdates !== undefined ? ['/agents', '/agents/*', '/skills'] : ['/agents', '/agents/*']
+    refresh: ['/agents', '/agents/*']
   })
   const updateAgent = useCallback(
     (dto: UpdateAgentDto): Promise<AgentDetail> => updateTrigger({ body: dto }),

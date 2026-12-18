@@ -30,7 +30,7 @@ const DEFAULT_PREFERENCE_OPTIONS: PreferenceUpdateOptions = { optimistic: true }
  * const [theme, setTheme] = usePreference('ui.theme_mode')
  *
  * // Pessimistic updates for critical settings
- * const [webdavPassword, setWebdavPassword] = usePreference('data.backup.webdav.pass', { optimistic: false })
+ * const [localBackupDir, setLocalBackupDir] = usePreference('data.backup.local.dir', { optimistic: false })
  *
  * // Simple optimistic updates
  * const [fontSize, setFontSize] = usePreference('chat.message.font_size', {
@@ -142,9 +142,9 @@ export function usePreference<K extends UnifiedPreferenceKeyType>(
  * })
  *
  * // Pessimistic updates for critical settings
- * const [webdavSettings, setWebdavSettings] = useMultiplePreferences({
- *   password: 'data.backup.webdav.pass',
- *   host: 'data.backup.webdav.host'
+ * const [localBackupSettings, setLocalBackupSettings] = useMultiplePreferences({
+ *   backupDir: 'data.backup.local.dir',
+ *   maxBackups: 'data.backup.local.max_backups'
  * }, { optimistic: false })
  *
  * // Accessing individual values with type safety (defaults applied automatically)

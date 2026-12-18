@@ -10,8 +10,7 @@ export type ResourceCreateWizardKind = 'assistant' | 'agent'
  *
  * Field names are deliberately aligned with the shared edit-dialog field
  * components (`avatar`, `name`, `description`, `modelId`) so those components
- * can be reused as-is. `knowledgeBaseIds` is shared by both kinds, while
- * `skillIds` is populated only by the Agent capability step.
+ * can be reused as-is. `knowledgeBaseIds` is shared by both kinds.
  */
 export type ResourceCreateWizardFormValues = {
   avatarImage?: Uint8Array<ArrayBuffer>
@@ -24,10 +23,8 @@ export type ResourceCreateWizardFormValues = {
   permissionMode: AgentPermissionMode
   modelId: UniqueModelId | null
   prompt: string
-  // assistant step 3 / agent step 4
+  // assistant step 3 / agent step 3
   knowledgeBaseIds: string[]
-  // agent step 3
-  skillIds: string[]
 }
 
 /**

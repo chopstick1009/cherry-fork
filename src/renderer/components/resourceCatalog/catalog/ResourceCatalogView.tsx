@@ -7,7 +7,6 @@ import { ResourceDeleteConfirmDialog } from '@renderer/components/resourceCatalo
 import { useResourceCatalogController } from '@renderer/hooks/resourceCatalog'
 import type { ResourceItem, ResourceType } from '@renderer/types/resourceCatalog'
 import { cn } from '@renderer/utils/style'
-import type { InstalledSkill } from '@shared/data/types/agent'
 
 import { ResourceGrid } from './ResourceGrid'
 
@@ -15,13 +14,11 @@ const ResourceCatalogDialogs = lazy(() =>
   import('./ResourceCatalogDialogs').then((module) => ({ default: module.ResourceCatalogDialogs }))
 )
 
-type ResourceCatalogViewType = Extract<ResourceType, 'assistant' | 'agent' | 'skill'>
+type ResourceCatalogViewType = Extract<ResourceType, 'assistant' | 'agent' | 'prompt'>
 
 export type ResourceCatalogViewProps = {
   className?: string
   onOpenAssistantChat?: (assistantId: string) => void
-  onOpenSkill?: (skill: InstalledSkill) => void
-  onLaunchSkill?: (skill: InstalledSkill) => Promise<void>
   resourceType: ResourceCatalogViewType
   toolbarLeading?: ReactNode
   /** `settings` swaps the full-bleed toolbar for a settings page header (title + add button + search row). */
@@ -36,8 +33,6 @@ export type ResourceCatalogViewProps = {
 export function ResourceCatalogView({
   className,
   onOpenAssistantChat,
-  onOpenSkill,
-  onLaunchSkill,
   resourceType,
   toolbarLeading,
   variant = 'library',
@@ -49,17 +44,12 @@ export function ResourceCatalogView({
 }: ResourceCatalogViewProps) {
   const { t } = useTranslation()
   const { resourceError, refetch, gridProps, dialogs } = useResourceCatalogController(resourceType, {
-    onOpenSkill,
-    onLaunchSkill,
     onConfirmArchiveAgentSessions: (agentName, action) => archiveAgentSessionsPopup.show({ agentName, t, action })
   })
   const hasActiveDialog = Boolean(
     dialogs.assistantImportOpen ||
     (resourceType === 'assistant' && dialogs.assistantExportOpen) ||
     (resourceType === 'assistant' && dialogs.assistantLibraryOpen) ||
-    dialogs.skillImportOpen ||
-    dialogs.skillMarketplaceOpen ||
-    (resourceType === 'skill' && dialogs.systemSkillOpen) ||
     dialogs.createDialogOpen ||
     dialogs.createDialogKind ||
     dialogs.editDialogTarget
@@ -76,12 +66,7 @@ export function ResourceCatalogView({
   }, [hasActiveDialog])
 
   return (
-    <div
-      className={cn(
-        'flex min-h-0 flex-1',
-        resourceType === 'skill' ? 'bg-transparent' : variant === 'library' && 'bg-background',
-        className
-      )}>
+    <div className={cn('flex min-h-0 flex-1', variant === 'library' && 'bg-background', className)}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {resourceError ? (
           <>
@@ -112,7 +97,6 @@ export function ResourceCatalogView({
             hasHiddenResources={hasHiddenResources}
             headerActions={headerActions}
             toolbarFooter={toolbarFooter}
-            onOpenSystemSkills={resourceType === 'skill' ? gridProps.onOpenSystemSkills : undefined}
             toolbarLeading={toolbarLeading}
             variant={variant}
             title={title}

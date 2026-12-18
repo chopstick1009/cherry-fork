@@ -61,23 +61,7 @@
       ],
       "backup": [
         {
-          "originalKey": "webdavSync",
-          "type": "object",
-          "defaultValue": "{ lastSyncTime: null, syncing: false, lastSyncError: null }",
-          "status": "classified",
-          "category": "cache",
-          "targetKey": null
-        },
-        {
           "originalKey": "localBackupSync",
-          "type": "object",
-          "defaultValue": "{ lastSyncTime: null, syncing: false, lastSyncError: null }",
-          "status": "classified",
-          "category": "cache",
-          "targetKey": null
-        },
-        {
-          "originalKey": "s3Sync",
           "type": "object",
           "defaultValue": "{ lastSyncTime: null, syncing: false, lastSyncError: null }",
           "status": "classified",
@@ -475,64 +459,6 @@
         }
       ],
       "newMessage": [],
-      "nutstore": [
-        {
-          "originalKey": "nutstoreToken",
-          "type": "string",
-          "defaultValue": "",
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "data.backup.nutstore.token"
-        },
-        {
-          "originalKey": "nutstorePath",
-          "type": "string",
-          "defaultValue": "/cherry-studio",
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "data.backup.nutstore.path"
-        },
-        {
-          "originalKey": "nutstoreAutoSync",
-          "type": "boolean",
-          "defaultValue": false,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "data.backup.nutstore.auto_sync"
-        },
-        {
-          "originalKey": "nutstoreSyncInterval",
-          "type": "number",
-          "defaultValue": 0,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "data.backup.nutstore.sync_interval"
-        },
-        {
-          "originalKey": "nutstoreSyncState",
-          "type": "object",
-          "defaultValue": "{ lastSyncTime: null, syncing: false, lastSyncError: null }",
-          "status": "pending",
-          "category": "preferences",
-          "targetKey": null
-        },
-        {
-          "originalKey": "nutstoreSkipBackupFile",
-          "type": "boolean",
-          "defaultValue": false,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "data.backup.nutstore.skip_backup_file"
-        },
-        {
-          "originalKey": "nutstoreMaxBackups",
-          "type": "number",
-          "defaultValue": 0,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "data.backup.nutstore.max_backups"
-        }
-      ],
       "paintings": [
         {
           "originalKey": "siliconflow_paintings",
@@ -1442,78 +1368,6 @@
           "targetKey": "data.backup.general.skip_backup_file"
         },
         {
-          "originalKey": "webdavHost",
-          "type": "string",
-          "defaultValue": "",
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "data.backup.webdav.host"
-        },
-        {
-          "originalKey": "webdavUser",
-          "type": "string",
-          "defaultValue": "",
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "data.backup.webdav.user"
-        },
-        {
-          "originalKey": "webdavPass",
-          "type": "string",
-          "defaultValue": "",
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "data.backup.webdav.pass"
-        },
-        {
-          "originalKey": "webdavPath",
-          "type": "string",
-          "defaultValue": "/cherry-studio",
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "data.backup.webdav.path"
-        },
-        {
-          "originalKey": "webdavAutoSync",
-          "type": "boolean",
-          "defaultValue": false,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "data.backup.webdav.auto_sync"
-        },
-        {
-          "originalKey": "webdavSyncInterval",
-          "type": "number",
-          "defaultValue": 0,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "data.backup.webdav.sync_interval"
-        },
-        {
-          "originalKey": "webdavMaxBackups",
-          "type": "number",
-          "defaultValue": 0,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "data.backup.webdav.max_backups"
-        },
-        {
-          "originalKey": "webdavSkipBackupFile",
-          "type": "boolean",
-          "defaultValue": false,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "data.backup.webdav.skip_backup_file"
-        },
-        {
-          "originalKey": "webdavDisableStream",
-          "type": "boolean",
-          "defaultValue": false,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "data.backup.webdav.disable_stream"
-        },
-        {
           "originalKey": "translateModelPrompt",
           "type": "string",
           "defaultValue": "VALUE: TRANSLATE_PROMPT",
@@ -2205,64 +2059,6 @@
           "targetKey": null
         },
         {
-          "originalKey": "notification",
-          "type": "unknown",
-          "defaultValue": "{ assistant: false, backup: false, knowledge: false }",
-          "status": "pending",
-          "category": null,
-          "targetKey": null,
-          "children": [
-            {
-              "category": "preferences",
-              "defaultValue": false,
-              "originalKey": "assistant",
-              "status": "classified",
-              "targetKey": "app.notification.assistant.enabled",
-              "type": "boolean"
-            },
-            {
-              "category": "preferences",
-              "defaultValue": false,
-              "originalKey": "backup",
-              "status": "classified",
-              "targetKey": "app.notification.backup.enabled",
-              "type": "boolean"
-            },
-            {
-              "category": "preferences",
-              "defaultValue": false,
-              "originalKey": "knowledge",
-              "status": "classified",
-              "targetKey": "app.notification.knowledge.enabled",
-              "type": "boolean"
-            }
-          ]
-        },
-        {
-          "originalKey": "assistant",
-          "type": "boolean",
-          "defaultValue": false,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "app.notification.assistant.enabled"
-        },
-        {
-          "originalKey": "backup",
-          "type": "boolean",
-          "defaultValue": false,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "app.notification.backup.enabled"
-        },
-        {
-          "originalKey": "knowledge",
-          "type": "boolean",
-          "defaultValue": false,
-          "status": "classified",
-          "category": "preferences",
-          "targetKey": "app.notification.knowledge.enabled"
-        },
-        {
           "originalKey": "localBackupDir",
           "type": "string",
           "defaultValue": "",
@@ -2309,96 +2105,6 @@
           "status": "classified",
           "category": "preferences",
           "targetKey": "feature.paintings.default_provider"
-        },
-        {
-          "originalKey": "s3",
-          "type": "unknown",
-          "defaultValue": "{ endpoint: '', region: '', bucket: '', accessKeyId: '', secretAccessKey: '', root: '', autoSync: false, syncInterval: 0, maxBackups: 0, skipBackupFile: false }",
-          "status": "pending",
-          "category": null,
-          "targetKey": null,
-          "children": [
-            {
-              "category": "preferences",
-              "defaultValue": "",
-              "originalKey": "endpoint",
-              "status": "classified",
-              "targetKey": "data.backup.s3.endpoint",
-              "type": "string"
-            },
-            {
-              "category": "preferences",
-              "defaultValue": "",
-              "originalKey": "region",
-              "status": "classified",
-              "targetKey": "data.backup.s3.region",
-              "type": "string"
-            },
-            {
-              "category": "preferences",
-              "defaultValue": "",
-              "originalKey": "bucket",
-              "status": "classified",
-              "targetKey": "data.backup.s3.bucket",
-              "type": "string"
-            },
-            {
-              "category": "preferences",
-              "defaultValue": "",
-              "originalKey": "accessKeyId",
-              "status": "classified",
-              "targetKey": "data.backup.s3.access_key_id",
-              "type": "string"
-            },
-            {
-              "category": "preferences",
-              "defaultValue": "",
-              "originalKey": "secretAccessKey",
-              "status": "classified",
-              "targetKey": "data.backup.s3.secret_access_key",
-              "type": "string"
-            },
-            {
-              "category": "preferences",
-              "defaultValue": "",
-              "originalKey": "root",
-              "status": "classified",
-              "targetKey": "data.backup.s3.root",
-              "type": "string"
-            },
-            {
-              "category": "preferences",
-              "defaultValue": false,
-              "originalKey": "autoSync",
-              "status": "classified",
-              "targetKey": "data.backup.s3.auto_sync",
-              "type": "boolean"
-            },
-            {
-              "category": "preferences",
-              "defaultValue": 0,
-              "originalKey": "syncInterval",
-              "status": "classified",
-              "targetKey": "data.backup.s3.sync_interval",
-              "type": "number"
-            },
-            {
-              "category": "preferences",
-              "defaultValue": 0,
-              "originalKey": "maxBackups",
-              "status": "classified",
-              "targetKey": "data.backup.s3.max_backups",
-              "type": "number"
-            },
-            {
-              "category": "preferences",
-              "defaultValue": false,
-              "originalKey": "skipBackupFile",
-              "status": "classified",
-              "targetKey": "data.backup.s3.skip_backup_file",
-              "type": "boolean"
-            }
-          ]
         },
         {
           "originalKey": "enableDeveloperMode",

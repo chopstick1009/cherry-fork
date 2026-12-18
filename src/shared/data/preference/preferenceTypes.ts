@@ -499,8 +499,6 @@ export type CustomToolDefinition = {
   requestedVersion?: string
 }
 
-export type { SkillSubscriptionSource } from '@shared/types/skillMarketplace'
-
 export type AdvertisedRemoteEndpoint = DirectEndpoint & {
   /** Original validated input for display; transport endpoints omit this field. */
   inputUrl?: string

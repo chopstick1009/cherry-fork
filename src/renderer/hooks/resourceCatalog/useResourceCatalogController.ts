@@ -23,7 +23,6 @@ import { buildCreateAgentCommand, buildCreateAssistantDto } from '@renderer/util
 import { isDeletionProtectedBuiltinAgentRole } from '@shared/ai/builtinAgent'
 import type { ConcreteApiPaths } from '@shared/data/api/paths'
 import { ASSISTANTS_MAX_LIMIT } from '@shared/data/api/schemas/assistants'
-import type { InstalledSkill } from '@shared/data/types/agent'
 import type { Assistant } from '@shared/data/types/assistant'
 import type { Group } from '@shared/data/types/group'
 import { isAgentSessionNotFoundError } from '@shared/ipc/errors/ai'
@@ -33,15 +32,13 @@ import { useDuplicateAssistantMutation } from './assistantAdapter'
 import { useResourceLibrary } from './useResourceLibrary'
 
 type ResourceCreateWizardKind = 'assistant' | 'agent'
-type ResourceCatalogControllerType = Extract<ResourceType, 'assistant' | 'agent' | 'skill'>
+type ResourceCatalogControllerType = ResourceType
 
 const CREATE_DIALOG_EXIT_ANIMATION_MS = 200
 const logger = loggerService.withContext('useResourceCatalogController')
 
 interface ResourceCatalogControllerOptions {
   onConfirmArchiveAgentSessions?: (agentName: string, action: () => Promise<void>) => Promise<boolean>
-  onOpenSkill?: (skill: InstalledSkill) => void
-  onLaunchSkill?: (skill: InstalledSkill) => Promise<void>
 }
 
 /**
@@ -70,7 +67,7 @@ export function useResourceCatalogController(
   options: ResourceCatalogControllerOptions = {}
 ) {
   const { t } = useTranslation()
-  const { onConfirmArchiveAgentSessions, onLaunchSkill, onOpenSkill } = options
+  const { onConfirmArchiveAgentSessions } = options
   const [search, setSearch] = useState('')
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<ResourceItem | null>(null)
@@ -87,9 +84,6 @@ export function useResourceCatalogController(
   const assistantExportEpoch = useRef(0)
   const assistantExportBusy = useRef(false)
   const [assistantLibraryOpen, setAssistantLibraryOpen] = useState(false)
-  const [skillImportOpen, setSkillImportOpen] = useState(false)
-  const [skillMarketplaceOpen, setSkillMarketplaceOpen] = useState(false)
-  const [systemSkillOpen, setSystemSkillOpen] = useState(false)
   const deletingProtectedAgentRef = useRef<string | null>(null)
 
   const isAssistantLibrary = resourceType === 'assistant'
@@ -132,37 +126,13 @@ export function useResourceCatalogController(
     return () => window.clearTimeout(timeoutId)
   }, [createDialogKind, createDialogOpen])
 
-  const handleOpenResource = useCallback(
-    (resource: ResourceItem) => {
-      if (resource.type === 'assistant') {
-        setEditDialogTarget({ kind: 'assistant', id: resource.id })
-      } else if (resource.type === 'agent') {
-        setEditDialogTarget({ kind: 'agent', id: resource.id })
-      } else if (resource.type === 'skill') {
-        onOpenSkill?.(resource.raw)
-      }
-    },
-    [onOpenSkill]
-  )
-
-  const handleLaunchSkill = useCallback(
-    (resource: ResourceItem) => {
-      if (resource.type === 'skill') void onLaunchSkill?.(resource.raw)
-    },
-    [onLaunchSkill]
-  )
-
-  const handleCreateSkillWithAgent = useCallback(() => {
-    const creator = allResources.find(
-      (resource) =>
-        resource.type === 'skill' && resource.raw.source === 'builtin' && resource.raw.folderName === 'skill-creator'
-    )
-    if (!creator || creator.type !== 'skill') {
-      toast.error(t('settings.skills.creatorUnavailable'))
-      return
+  const handleOpenResource = useCallback((resource: ResourceItem) => {
+    if (resource.type === 'assistant') {
+      setEditDialogTarget({ kind: 'assistant', id: resource.id })
+    } else if (resource.type === 'agent') {
+      setEditDialogTarget({ kind: 'agent', id: resource.id })
     }
-    void onLaunchSkill?.(creator.raw)
-  }, [allResources, onLaunchSkill, t])
+  }, [])
 
   const handleDuplicate = useCallback(
     async (resource: ResourceItem) => {
@@ -313,8 +283,6 @@ export function useResourceCatalogController(
     } else if (type === 'agent') {
       setCreateDialogKind('agent')
       setCreateDialogOpen(true)
-    } else if (type === 'skill') {
-      setSkillImportOpen(true)
     }
   }, [])
 
@@ -435,10 +403,6 @@ export function useResourceCatalogController(
       onImportAssistant: () => setAssistantImportOpen(true),
       onExportAssistants: () => handleAssistantExportOpenChange(true),
       onOpenAssistantLibrary: isAssistantLibrary ? () => setAssistantLibraryOpen(true) : undefined,
-      onOpenSkillMarketplace: () => setSkillMarketplaceOpen(true),
-      onOpenSystemSkills: () => setSystemSkillOpen(true),
-      onCreateSkillWithAgent: onLaunchSkill ? handleCreateSkillWithAgent : undefined,
-      onLaunchSkill: onLaunchSkill ? handleLaunchSkill : undefined,
       groups: scopedGroups,
       activeGroupId,
       onGroupFilter: setActiveGroupId,
@@ -461,16 +425,10 @@ export function useResourceCatalogController(
       creatingResource,
       deleteConfirm,
       editDialogTarget,
-      skillImportOpen,
-      skillMarketplaceOpen,
-      systemSkillOpen,
       setAssistantImportOpen,
       setAssistantLibraryOpen,
       setDeleteConfirm,
       setEditDialogTarget,
-      setSkillImportOpen,
-      setSkillMarketplaceOpen,
-      setSystemSkillOpen,
       handleCreateDialogOpenChange,
       handleSubmitCreateResource
     }

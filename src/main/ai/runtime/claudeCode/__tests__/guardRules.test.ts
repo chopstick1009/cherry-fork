@@ -15,13 +15,7 @@ import { SESSION_CREATE_TOOL_NAME, SESSION_SEND_TOOL_NAME } from '@shared/ai/age
 import { KB_MANAGE_TOOL_NAME } from '@shared/ai/builtinTools'
 
 const mocks = vi.hoisted(() => ({
-  checkSkillRuntimeDependencies: vi.fn<() => Promise<{ deny?: string; warning?: string }>>(),
   evaluateUserDataSqliteGuard: vi.fn<() => Promise<{ ruleId: 'user-data-sqlite-write'; reason: string } | undefined>>()
-}))
-
-vi.mock('../skillDependencies', () => ({
-  SKILL_TOOL_NAME: 'Skill',
-  checkSkillRuntimeDependencies: mocks.checkSkillRuntimeDependencies
 }))
 
 vi.mock('@main/ai/toolApproval/userDataSqliteGuard', () => ({
@@ -33,7 +27,7 @@ import { CLAUDE_TOOL_GUARD_RULES, GLOBAL_INSTALL_PLAN_DENIAL, GLOBAL_INSTALL_UNA
 
 const INTERACTIVE = { currentTurn: 'interactive', userResponse: 'stream' } as const
 const HEADLESS = { currentTurn: 'headless', userResponse: 'unavailable' } as const
-const WITHOUT_HOST_TOOLS: ReadonlySet<string> = new Set(['cherry-tools', 'agent-memory', 'skills', 'mcp-manager'])
+const WITHOUT_HOST_TOOLS: ReadonlySet<string> = new Set(['cherry-tools', 'agent-memory', 'mcp-manager'])
 const WITH_HOST_TOOLS: ReadonlySet<string> = new Set([...WITHOUT_HOST_TOOLS, 'assistant', 'assistant-files'])
 const ASSISTANT_APPROVAL_REQUIRED_RUNTIME_NAMES = listBuiltinToolPolicies({ approval: 'required' })
   .filter((entry) => !WITHOUT_HOST_TOOLS.has(entry.serverName))
@@ -46,7 +40,6 @@ function makeCtx(overrides: Partial<ToolGuardContext> = {}): ToolGuardContext {
     permissionMode: 'default',
     builtinRole: undefined,
     mountedServers: WITHOUT_HOST_TOOLS,
-    pluginDirectories: new Map(),
     cwd: '/ws',
     agentDataPath: '/data',
     interaction: INTERACTIVE,
@@ -59,8 +52,6 @@ const evaluate = (ctx: ToolGuardContext) => evaluateToolGuards(CLAUDE_TOOL_GUARD
 
 describe('CLAUDE_TOOL_GUARD_RULES', () => {
   beforeEach(() => {
-    mocks.checkSkillRuntimeDependencies.mockReset()
-    mocks.checkSkillRuntimeDependencies.mockResolvedValue({})
     mocks.evaluateUserDataSqliteGuard.mockReset()
     mocks.evaluateUserDataSqliteGuard.mockResolvedValue(undefined)
   })
@@ -238,34 +229,6 @@ describe('CLAUDE_TOOL_GUARD_RULES', () => {
         effect: 'deny',
         ruleId: 'mise-mutation'
       })
-    })
-  })
-
-  describe('skill-absent-dependency', () => {
-    it('denies a provably absent dependency in every mode, bypass included', async () => {
-      mocks.checkSkillRuntimeDependencies.mockResolvedValue({ deny: 'its forked subagent is not installed.' })
-
-      for (const mode of ['default', 'bypassPermissions'] as const) {
-        const decision = await evaluate(
-          makeCtx({ toolName: 'Skill', permissionMode: mode, input: { skill: 'parallel-web-search' } })
-        )
-        expect(decision).toEqual({
-          effect: 'deny',
-          reason: 'its forked subagent is not installed.',
-          ruleId: 'skill-absent-dependency'
-        })
-      }
-    })
-
-    it('leaves an advisory-only result to the hook plane', async () => {
-      mocks.checkSkillRuntimeDependencies.mockResolvedValue({ warning: 'may be missing runtime dependencies.' })
-
-      await expect(evaluate(makeCtx({ toolName: 'Skill', input: { skill: 'shadcn' } }))).resolves.toBeUndefined()
-    })
-
-    it('does not run the check when the call names no skill', async () => {
-      await expect(evaluate(makeCtx({ toolName: 'Skill', input: {} }))).resolves.toBeUndefined()
-      expect(mocks.checkSkillRuntimeDependencies).not.toHaveBeenCalled()
     })
   })
 

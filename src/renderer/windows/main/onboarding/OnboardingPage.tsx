@@ -6,12 +6,6 @@ import { useTranslation } from 'react-i18next'
 import {
   Button,
   Checkbox,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   ScrollArea,
   Select,
   SelectContent,
@@ -29,7 +23,6 @@ import { useDefaultModel, useModels } from '@renderer/hooks/useModel'
 import { useProvider, useProviders } from '@renderer/hooks/useProvider'
 import { appLanguageOptions, isAppLanguage } from '@renderer/i18n/languages'
 import i18n from '@renderer/i18n/resolver'
-import { ipcApi } from '@renderer/ipc'
 import ModelSettings from '@renderer/pages/settings/ModelSettings/ModelSettings'
 import { ProviderSettingsPage, useProviderModelSync } from '@renderer/pages/settings/ProviderSettings'
 import { CHERRYIN_API_KEY_URL, oauthWithCherryIn } from '@renderer/services/oauth'
@@ -39,9 +32,7 @@ import { getAppEdition } from '@renderer/utils/appEdition'
 import { isWin } from '@renderer/utils/platform'
 import { isProtectedBuiltinAgentRole } from '@shared/ai/builtinAgent'
 import type { OnboardingProviderSetupStatus } from '@shared/data/preference/preferenceTypes'
-import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID, isManagedCherryProviderId } from '@shared/data/presets/cherryai'
 import type { Model, UniqueModelId } from '@shared/data/types/model'
-import type { CherryCloudStatus } from '@shared/ipc/schemas/cherryCloud'
 import { LATEST_PRIVACY_POLICY_VERSION } from '@shared/utils/constants'
 import { defaultLanguage } from '@shared/utils/languages'
 import { isNonChatModel } from '@shared/utils/model'
@@ -59,7 +50,7 @@ const ENABLE_CHERRY_ACCOUNT_LOGIN = false
 const CHERRYIN_OAUTH_SERVER = 'https://open.cherryin.ai'
 const CHERRYIN_LOGIN_LOADING_TIMEOUT_MS = 10_000
 const PESSIMISTIC_PREFERENCE_OPTIONS = { optimistic: false } as const
-const isOnboardingModel = (model: Model) => !isManagedCherryProviderId(model.providerId) && !isNonChatModel(model)
+const isOnboardingModel = (model: Model) => !isNonChatModel(model)
 const ONBOARDING_PREFERENCE_KEYS = {
   providerSetupStatus: 'app.onboarding.provider_setup.status',
   dataCollectionEnabled: 'app.privacy.data_collection.enabled',
@@ -98,11 +89,8 @@ export default function OnboardingPage({
   const [isUpdatingPrivacy, setIsUpdatingPrivacy] = useState(false)
   const [privacyAccepted, setPrivacyAccepted] = useState(true)
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false)
-  const [showNoCloudModelsDialog, setShowNoCloudModelsDialog] = useState(false)
   const loginAttemptRef = useRef(0)
   const loginLoadingTimeoutRef = useRef<number | null>(null)
-  const cloudStatusRef = useRef<CherryCloudStatus | null>(null)
-  const hasRoutedCloudLoginRef = useRef(false)
   const isCnEdition = appEdition === 'cn'
   const shouldUseCherryAccountLogin = isCnEdition && enableCherryAccountLogin
   const {
@@ -112,10 +100,7 @@ export default function OnboardingPage({
     isCancellingLogin: isCancellingCloudLogin,
     isAuthorizing: isCloudAuthorizing
   } = useCherryAccountSession(shouldUseCherryAccountLogin)
-  cloudStatusRef.current = cloudStatus
-  const eligibleProviderIds = new Set(
-    enabledProviders.filter((provider) => !isManagedCherryProviderId(provider.id)).map((provider) => provider.id)
-  )
+  const eligibleProviderIds = new Set(enabledProviders.map((provider) => provider.id))
   const canCompleteModelSetup = [defaultModel, quickModel, translateModel].every(
     (model) => model && eligibleProviderIds.has(model.providerId) && isOnboardingModel(model)
   )
@@ -148,9 +133,7 @@ export default function OnboardingPage({
     do {
       const response = await dataApiService.get('/agents', { query: { limit, page } })
       const officialAgents = response.items.filter(
-        (agent) =>
-          isProtectedBuiltinAgentRole(agent.configuration?.builtin_role) &&
-          (agent.model === null || agent.model === CHERRYAI_DEFAULT_UNIQUE_MODEL_ID)
+        (agent) => isProtectedBuiltinAgentRole(agent.configuration?.builtin_role) && agent.model === null
       )
       await Promise.all(
         officialAgents.map((agent) => dataApiService.patch(`/agents/${agent.id}`, { body: { model: modelId } }))
@@ -166,7 +149,7 @@ export default function OnboardingPage({
         .get('/assistants', { query: { limit: 2 } })
         .then(async ({ items, total }) => {
           const assistant = total === 1 ? items[0] : undefined
-          if (assistant?.modelId === CHERRYAI_DEFAULT_UNIQUE_MODEL_ID) {
+          if (assistant && assistant.modelId == null) {
             await dataApiService.patch(`/assistants/${assistant.id}`, { body: { modelId: model.id } })
           }
         })
@@ -254,66 +237,6 @@ export default function OnboardingPage({
     },
     [defaultModel, persistPrivacyChoice, t, updateOnboardingPreferences, updateSeededResourceModels]
   )
-
-  const completeWithCloudAgentModel = useCallback(
-    async (modelId: UniqueModelId, expectedStatus: CherryCloudStatus) => {
-      setIsCompleting(true)
-      try {
-        if (!(await persistPrivacyChoice()) || expectedStatus.scopeId !== cloudStatusRef.current?.scopeId) return
-        await updateSeededAgentModels(modelId)
-        if (expectedStatus.scopeId !== cloudStatusRef.current?.scopeId) return
-        await updateOnboardingPreferences({ providerSetupStatus: 'skipped' })
-      } catch {
-        if (expectedStatus.scopeId === cloudStatusRef.current?.scopeId) {
-          toast.error(t('onboarding.toast.complete_failed'))
-        }
-      } finally {
-        setIsCompleting(false)
-      }
-    },
-    [persistPrivacyChoice, t, updateOnboardingPreferences, updateSeededAgentModels]
-  )
-
-  const openProviderSetupAfterCloudModelUnavailable = () => {
-    setShowNoCloudModelsDialog(false)
-    setStep('provider')
-  }
-
-  useEffect(() => {
-    if (!shouldUseCherryAccountLogin || cloudStatus?.phase !== 'signed-in') {
-      hasRoutedCloudLoginRef.current = false
-      setShowNoCloudModelsDialog(false)
-      return
-    }
-    if (isProviderSetupLoading || hasRoutedCloudLoginRef.current) return
-
-    hasRoutedCloudLoginRef.current = true
-    const expectedStatus = cloudStatus
-    void ipcApi
-      .request('cherry_cloud.models.sync')
-      .then(({ availableModelIds, quotaExhaustedModelIds }) => {
-        if (expectedStatus.scopeId !== cloudStatusRef.current?.scopeId) return
-
-        const exhaustedModelIds = new Set(quotaExhaustedModelIds)
-        const agentModelId = availableModelIds.agent.find((modelId) => !exhaustedModelIds.has(modelId))
-        if (agentModelId) {
-          void completeWithCloudAgentModel(agentModelId, expectedStatus)
-        } else {
-          setShowNoCloudModelsDialog(true)
-        }
-      })
-      .catch(() => {
-        if (expectedStatus.scopeId === cloudStatusRef.current?.scopeId) {
-          setStep(canContinueProviderSetup ? 'select-model' : 'provider')
-        }
-      })
-  }, [
-    canContinueProviderSetup,
-    cloudStatus,
-    completeWithCloudAgentModel,
-    isProviderSetupLoading,
-    shouldUseCherryAccountLogin
-  ])
 
   const runAfterPrivacyChoice = useCallback(
     async (action: PrivacyChoiceAction) => {
@@ -618,19 +541,6 @@ export default function OnboardingPage({
         acceptButtonText={t('onboarding.privacy.accept_and_continue')}
         isPending={isUpdatingPrivacy}
       />
-      <Dialog
-        open={showNoCloudModelsDialog}
-        onOpenChange={(open) => !open && openProviderSetupAfterCloudModelUnavailable()}>
-        <DialogContent size="sm" showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>{t('models.no_matches')}</DialogTitle>
-            <DialogDescription>{t('onboarding.cloud.no_available_models')}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button onClick={openProviderSetupAfterCloudModelUnavailable}>{t('common.confirm')}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

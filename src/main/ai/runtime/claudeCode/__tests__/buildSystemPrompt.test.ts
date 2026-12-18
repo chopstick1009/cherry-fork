@@ -16,7 +16,6 @@ const {
   mockRealpath,
   mockGetPath,
   mockApplicationGet,
-  mockGetBuiltinAgentPluginDirectory,
   mockLoadBuiltinAgentDefinition,
   mockProvisionBuiltinAgent,
   mockBuildMemoriesSection,
@@ -29,7 +28,6 @@ const {
   mockRealpath: vi.fn(),
   mockGetPath: vi.fn(() => '/tmp/managed-workspaces'),
   mockApplicationGet: vi.fn(),
-  mockGetBuiltinAgentPluginDirectory: vi.fn(),
   mockLoadBuiltinAgentDefinition: vi.fn(),
   mockProvisionBuiltinAgent: vi.fn(),
   mockBuildMemoriesSection: vi.fn(),
@@ -75,7 +73,6 @@ vi.mock('@data/services/ProviderService', () => ({
 }))
 
 vi.mock('@main/ai/agents/builtin/BuiltinAgentProvisioner', () => ({
-  getBuiltinAgentPluginDirectory: mockGetBuiltinAgentPluginDirectory,
   loadBuiltinAgentDefinition: mockLoadBuiltinAgentDefinition,
   provisionBuiltinAgent: mockProvisionBuiltinAgent
 }))

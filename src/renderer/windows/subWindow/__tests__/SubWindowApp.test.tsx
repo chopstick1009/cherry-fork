@@ -17,7 +17,6 @@ vi.mock('@renderer/hooks/useWindowRuntime', () => ({ useWindowRuntime: () => {} 
 vi.mock('@renderer/components/layout/TabsProvider', () => ({
   TabsProvider: ({ children }: PropsWithChildren) => children
 }))
-vi.mock('@renderer/components/ConversationNotificationRuntime', () => ({ ConversationNotificationRuntime: () => null }))
 // Recovery has its own integration tests; the MCP harness uses a context-free tab shell.
 vi.mock('@renderer/windows/WindowFileEditRecovery', () => ({ WindowFileEditRecovery: () => null }))
 

@@ -20,7 +20,6 @@ import type {
 import {
   AgentBaseSchema,
   AgentEntitySchema,
-  AgentSkillIdSetSchema,
   ScheduledTaskEntitySchema,
   TimeoutMinutesAtomSchema
 } from '@shared/data/api/schemas/agents'
@@ -84,12 +83,7 @@ export type HeartbeatRunResult = z.infer<typeof HeartbeatRunResultSchema>
 
 export const CreateAgentCommandSchema = AgentBaseSchema.extend({
   type: AgentEntitySchema.shape.type,
-  avatarImage: ImageBytesSchema.optional(),
-  /**
-   * Create-only: ids of pre-existing global skills to enable for the new
-   * Agent. Join rows are written in the same DB transaction as the Agent.
-   */
-  skillIds: AgentSkillIdSetSchema.optional()
+  avatarImage: ImageBytesSchema.optional()
 })
 export type CreateAgentCommand = z.infer<typeof CreateAgentCommandSchema>
 
@@ -426,10 +420,6 @@ export const aiRequestSchemas = {
   }),
   'ai.agent.assistant_session.create': defineRoute({
     input: z.strictObject({ workspace: AgentSessionWorkspaceSourceSchema.optional() }),
-    output: z.strictObject({ sessionId: z.string().min(1) })
-  }),
-  'ai.agent.skill_session.create': defineRoute({
-    input: z.strictObject({ skillId: z.string().min(1) }),
     output: z.strictObject({ sessionId: z.string().min(1) })
   }),
   'ai.agent.session.prewarm': defineRoute({

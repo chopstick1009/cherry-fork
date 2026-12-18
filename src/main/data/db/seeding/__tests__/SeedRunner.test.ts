@@ -204,8 +204,8 @@ describe('SeedRunner', () => {
     const preference = dbh.db
       .select()
       .from(preferenceTable)
-      .where(eq(preferenceTable.key, 'agent.skills.external_export.enabled'))
+      .where(eq(preferenceTable.key, 'app.browser.agent_control.enabled'))
       .get()
-    expect(preference?.value).toBe(false)
+    expect(preference?.value).toBe(true)
   })
 })

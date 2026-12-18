@@ -28,8 +28,7 @@ const mocks = vi.hoisted(() => ({
   showRecycleBinUndo: vi.fn(),
   toastError: vi.fn(),
   toastInfo: vi.fn(),
-  toastSuccess: vi.fn(),
-  uninstallSkill: vi.fn()
+  toastSuccess: vi.fn()
 }))
 
 vi.mock('@cherrystudio/ui', async (importOriginal) => importOriginal<typeof CherryStudioUi>())
@@ -42,9 +41,6 @@ vi.mock('react-i18next', () => ({
           'common.cancel': 'Cancel',
           'common.archive': 'Archive',
           'common.delete': 'Delete',
-          'library.action.uninstall': 'Uninstall',
-          'library.delete.skill.content': 'Uninstall skill content',
-          'library.delete.skill.title': 'Uninstall skill',
           'agent.session.agent.delete.content': 'Delete all sessions without deleting the Agent.',
           'agent.session.agent.delete.title': 'Delete all sessions',
           'agent.session.agent.delete.trigger': 'Delete all sessions',
@@ -63,8 +59,7 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('@renderer/hooks/resourceCatalog', () => ({
   useAssistantMutationsById: () => ({ deleteAssistant: mocks.deleteAssistant }),
-  usePromptMutationsById: () => ({ deletePrompt: mocks.deletePrompt }),
-  useSkillMutationsById: () => ({ uninstallSkill: mocks.uninstallSkill })
+  usePromptMutationsById: () => ({ deletePrompt: mocks.deletePrompt })
 }))
 
 vi.mock('@renderer/data/hooks/useDataApi', () => ({
@@ -133,7 +128,6 @@ describe('ResourceDeleteConfirmDialog', () => {
     mocks.restoreAssistant.mockResolvedValue(undefined)
     mocks.restoreSession.mockResolvedValue(undefined)
     mocks.restoreTopic.mockResolvedValue(undefined)
-    mocks.uninstallSkill.mockResolvedValue(undefined)
   })
 
   it('renders nothing without a selected resource', () => {
@@ -142,7 +136,7 @@ describe('ResourceDeleteConfirmDialog', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it.each(['agent', 'skill'] as const)(
+  it.each(['agent'] as const)(
     'does not delete a %s when Enter follows Escape during the exit animation',
     async (type) => {
       const user = userEvent.setup()
@@ -176,7 +170,6 @@ describe('ResourceDeleteConfirmDialog', () => {
       expect(confirm).toHaveFocus()
       await user.keyboard('{Enter}')
       expect(mocks.ipcRequest).not.toHaveBeenCalled()
-      expect(mocks.uninstallSkill).not.toHaveBeenCalled()
     }
   )
 
@@ -400,20 +393,20 @@ describe('ResourceDeleteConfirmDialog', () => {
     expect(mocks.showRecycleBinUndo).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['skill', 'Uninstall skill', 'Uninstall', mocks.uninstallSkill],
-    ['prompt', 'Delete prompt', 'Delete', mocks.deletePrompt]
-  ] as const)('preserves the existing %s removal contract', async (type, title, confirmText, mutation) => {
-    const user = userEvent.setup()
+  it.each([['prompt', 'Delete prompt', 'Delete', mocks.deletePrompt]] as const)(
+    'preserves the existing %s removal contract',
+    async (type, title, confirmText, mutation) => {
+      const user = userEvent.setup()
 
-    render(<ResourceDeleteConfirmDialog resource={createResource(type)} onClose={vi.fn()} />)
+      render(<ResourceDeleteConfirmDialog resource={createResource(type)} onClose={vi.fn()} />)
 
-    expect(screen.getByRole('dialog')).toHaveTextContent(title)
-    await user.click(screen.getByRole('button', { name: confirmText }))
+      expect(screen.getByRole('dialog')).toHaveTextContent(title)
+      await user.click(screen.getByRole('button', { name: confirmText }))
 
-    await waitFor(() => expect(mutation).toHaveBeenCalledTimes(1))
-    expect(mocks.showRecycleBinUndo).not.toHaveBeenCalled()
-  })
+      await waitFor(() => expect(mutation).toHaveBeenCalledTimes(1))
+      expect(mocks.showRecycleBinUndo).not.toHaveBeenCalled()
+    }
+  )
 
   it('closes when the confirm dialog is dismissed', async () => {
     const user = userEvent.setup()

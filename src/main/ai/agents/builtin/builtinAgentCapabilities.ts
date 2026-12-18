@@ -147,8 +147,7 @@ export function resolveMountedMcpServers(
   if (resolveAgentCapabilities(agent).environment === 'open') {
     const automation = resolveAutomationAccess(agent, { channelLinked, browserEnabled, computerUseEnabled })
     if (automation.browser || automation.computer) mounted.add(CHERRY_MCP_SERVER.AUTOMATION)
-    mounted.add(CHERRY_MCP_SERVER.SKILLS)
-    // Registering an MCP server writes to the user's environment, so it rides the same axis as skills.
+    // Registering an MCP server writes to the user's environment, so it stays on this boundary.
     mounted.add(CHERRY_MCP_SERVER.MCP_MANAGER)
   }
   if (hostToolsEnabled(agent, { channelLinked })) {

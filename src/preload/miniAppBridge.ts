@@ -120,9 +120,6 @@ const gateFetch = (raw: { url?: unknown; method?: unknown; headers?: unknown; bo
   return { url, method: str(params.method)?.slice(0, 16), headers: bounded, body }
 }
 
-/** Notifications truncate instead of throwing — the one exception, decided in §6.5. */
-const clip = (value: string, cap: number) => (value.length <= cap ? value : `${value.slice(0, cap - 1)}…`)
-
 /** Guest-side refusals use the SAME shape as main's — one error model, not two. */
 const guestRefusal = (message: string) => cherryError({ name: 'InvalidArgument', message })
 
@@ -233,17 +230,6 @@ contextBridge.exposeInMainWorld('cherry', {
       const text = str((params ?? {}).text)
       assertPayloadSize(text ?? '', MINI_APP_GUEST_LIMITS.clipboardTextChars, 'clipboard text')
       return call('clipboard.write', { text })
-    }
-  },
-  notification: {
-    // TRUNCATES rather than rejects, alone among these gates (§6.5); main truncates
-    // again as the authority. One public behaviour per field, not one per layer.
-    show: async (params?: { title?: unknown; body?: unknown } | null) => {
-      const { title, body } = params ?? {}
-      return call('notification.show', {
-        title: clip(String(title ?? ''), MINI_APP_GUEST_LIMITS.notificationTitleChars),
-        body: clip(String(body ?? ''), MINI_APP_GUEST_LIMITS.notificationBodyChars)
-      })
     }
   },
   // NOT async: it returns the unsubscribe function itself, and `cherry.d.ts` types it

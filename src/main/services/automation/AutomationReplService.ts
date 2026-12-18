@@ -15,8 +15,6 @@ import type { BrowserControlSession } from '@main/features/browser'
 import type { ComputerUseTask } from '@main/services/ComputerUseService'
 import type { ComputerUseApp } from '@shared/ipc/schemas/computerUse'
 
-import browserDocumentation from '../../../../resources/skills/cherry-browser/references/api.md?raw'
-import computerDocumentation from '../../../../resources/skills/cherry-computer/references/api.md?raw'
 import { AutomationOutput } from './AutomationOutput'
 import { automationBootstrap } from './bootstrap'
 import { ComputerAutomationSession } from './ComputerAutomationSession'
@@ -27,6 +25,8 @@ import type {
   AutomationKernelContract,
   AutomationOwner
 } from './contracts'
+import browserDocumentation from './docs/browser-api.md?raw'
+import computerDocumentation from './docs/computer-api.md?raw'
 import replDocumentation from './skills/repl.md?raw'
 
 const logger = loggerService.withContext('AutomationReplService')

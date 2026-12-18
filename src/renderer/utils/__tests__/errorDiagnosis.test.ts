@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SerializedError } from '@renderer/types/error'
-import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID } from '@shared/data/presets/cherryai'
-
 vi.mock('@renderer/utils/aiGeneration', () => ({
   fetchGenerate: vi.fn()
 }))
@@ -11,8 +9,7 @@ vi.mock('@renderer/i18n/resolver', () => ({
   default: { t: () => 'Free diagnosis model is unavailable' }
 }))
 
-// `readDefaultModel` now reads from preferenceService + dataApiService, not Redux.
-// Mock the boundary directly so tests can stage the value without rewiring v2 data.
+// `readDefaultModel` reads from preferenceService + dataApiService.
 vi.mock('@renderer/utils/model', () => ({
   readDefaultModel: vi.fn().mockResolvedValue(undefined)
 }))
@@ -41,27 +38,14 @@ function makeError(overrides: Partial<SerializedError> = {}): SerializedError {
   return { name: 'Error', message: 'test error', stack: null, ...overrides }
 }
 
-const { mockGetDiagnosisModel, mockIpcRequest } = vi.hoisted(() => ({
-  mockGetDiagnosisModel: vi.fn(),
-  mockIpcRequest: vi.fn()
-}))
-vi.mock('@data/DataApiService', () => ({
-  dataApiService: { get: mockGetDiagnosisModel }
-}))
-
-vi.mock('@renderer/ipc', () => ({
-  ipcApi: { request: mockIpcRequest }
-}))
-
 describe('ErrorDiagnosisService', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockGetDiagnosisModel.mockResolvedValue({
-      id: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID,
-      name: 'Qwen',
-      providerId: 'cherryai',
-      apiModelId: 'qwen'
-    })
+    mockReadDefaultModel.mockResolvedValue({
+      id: 'dashscope::deepseek-v3',
+      name: 'DeepSeek V3',
+      providerId: 'dashscope'
+    } as any)
   })
 
   describe('diagnoseError', () => {
@@ -135,7 +119,7 @@ required service tier.`,
       await expect(diagnoseError(makeError(), 'en')).rejects.toThrow('Free diagnosis model is unavailable')
     })
 
-    it('uses persisted Qwen without falling back to the default model', async () => {
+    it('uses the configured default model for diagnosis', async () => {
       const defaultModel = { id: 'dashscope::deepseek-v3', name: 'DeepSeek V3', providerId: 'dashscope' }
       mockReadDefaultModel.mockResolvedValueOnce(defaultModel as any)
 
@@ -148,30 +132,18 @@ required service tier.`,
       mockFetchGenerate.mockResolvedValue(JSON.stringify(mockResult))
 
       await diagnoseError(makeError(), 'en')
-      expect(mockGetDiagnosisModel).toHaveBeenCalledWith(`/models/${CHERRYAI_DEFAULT_UNIQUE_MODEL_ID}`)
+      expect(mockReadDefaultModel).toHaveBeenCalled()
       expect(mockFetchGenerate).toHaveBeenCalledTimes(1)
       expect(mockFetchGenerate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          model: expect.objectContaining({ id: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID }),
-          throwOnError: true
-        })
+        expect.objectContaining({ model: defaultModel, throwOnError: true })
       )
-      expect(mockFetchGenerate).not.toHaveBeenCalledWith(expect.objectContaining({ model: defaultModel }))
-      expect(mockReadDefaultModel).not.toHaveBeenCalled()
-      expect(mockIpcRequest).not.toHaveBeenCalled()
     })
 
-    it('does not fall back when persisted Qwen is missing', async () => {
-      mockGetDiagnosisModel.mockResolvedValueOnce(undefined)
-      mockReadDefaultModel.mockResolvedValueOnce({
-        id: 'dashscope::deepseek-v3',
-        name: 'DeepSeek V3',
-        providerId: 'dashscope'
-      } as any)
+    it('shows the unavailable error when no default model is configured', async () => {
+      mockReadDefaultModel.mockResolvedValueOnce(undefined)
 
       await expect(diagnoseError(makeError(), 'en')).rejects.toThrow('Free diagnosis model is unavailable')
       expect(mockFetchGenerate).not.toHaveBeenCalled()
-      expect(mockReadDefaultModel).not.toHaveBeenCalled()
     })
 
     it('includes context in error info', async () => {
@@ -303,18 +275,18 @@ required service tier.`,
   })
 
   describe('classifyErrorByAI', () => {
-    it('returns an empty result instead of falling back when free Qwen fails', async () => {
+    it('returns an empty result when the diagnosis model call fails', async () => {
       mockFetchGenerate.mockRejectedValue(new Error('network unavailable'))
 
       await expect(classifyErrorByAI(makeError(), 'en')).resolves.toBe('')
       expect(mockFetchGenerate).toHaveBeenCalledTimes(1)
       expect(mockFetchGenerate).toHaveBeenCalledWith(
         expect.objectContaining({
-          model: expect.objectContaining({ id: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID }),
+          model: expect.objectContaining({ id: 'dashscope::deepseek-v3' }),
           throwOnError: true
         })
       )
-      expect(mockReadDefaultModel).not.toHaveBeenCalled()
+      expect(mockReadDefaultModel).toHaveBeenCalled()
     })
   })
 })

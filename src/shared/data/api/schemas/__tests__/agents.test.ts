@@ -33,10 +33,6 @@ describe('AgentEntitySchema', () => {
     expect(UpdateAgentSchema.parse({ disabledTools: ['Read', 'Read'] }).disabledTools).toEqual(['Read'])
   })
 
-  it('does not accept create-only skillIds on update', () => {
-    expect(UpdateAgentSchema.safeParse({ skillIds: ['skill-b'] }).success).toBe(false)
-  })
-
   it('accepts null model tiers on update: null clears the override, invalid ids stay rejected', () => {
     const parsed = UpdateAgentSchema.parse({ planModel: null, smallModel: null })
     expect(parsed.planModel).toBeNull()
@@ -78,20 +74,5 @@ describe('AgentEntitySchema', () => {
     expect(UpdateAgentSchema.parse({ knowledgeBaseIds: ['kb-b', 'kb-b'] }).knowledgeBaseIds).toEqual(['kb-b'])
     expect(UpdateAgentSchema.parse({ knowledgeBaseIds: [] }).knowledgeBaseIds).toEqual([])
     expect(UpdateAgentSchema.safeParse({ knowledgeBaseIds: [''] }).success).toBe(false)
-  })
-
-  it('deduplicates update skillUpdates at the API parse boundary', () => {
-    expect(
-      UpdateAgentSchema.parse({
-        skillUpdates: [
-          { skillId: 'skill-a', isEnabled: true },
-          { skillId: 'skill-b', isEnabled: true },
-          { skillId: 'skill-a', isEnabled: false }
-        ]
-      }).skillUpdates
-    ).toEqual([
-      { skillId: 'skill-a', isEnabled: false },
-      { skillId: 'skill-b', isEnabled: true }
-    ])
   })
 })

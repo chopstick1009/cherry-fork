@@ -27,7 +27,7 @@ const BYPASSABLE_APPROVAL_REQUIRED_RUNTIME_NAMES = listBuiltinToolPolicies({
   bypassApproval: 'lift'
 }).map(toMcpRuntimeName)
 const DELEGATION_RUNTIME_NAMES = listBuiltinToolPolicies({ approval: 'delegation' }).map(toMcpRuntimeName)
-const NON_HOST_MCP_SERVERS: ReadonlySet<string> = new Set(['cherry-tools', 'agent-memory', 'skills', 'mcp-manager'])
+const NON_HOST_MCP_SERVERS: ReadonlySet<string> = new Set(['cherry-tools', 'agent-memory', 'mcp-manager'])
 const NON_ASSISTANT_APPROVAL_REQUIRED_RUNTIME_NAMES = listBuiltinToolPolicies({
   mountedServers: NON_HOST_MCP_SERVERS
 })
@@ -36,13 +36,7 @@ const NON_ASSISTANT_APPROVAL_REQUIRED_RUNTIME_NAMES = listBuiltinToolPolicies({
 
 const mocks = vi.hoisted(() => ({
   getAgent: vi.fn(),
-  getBuiltinAgentPluginDirectory: vi.fn(),
-  loadBuiltinAgentDefinition: vi.fn(),
   createAssistantFileToolsServer: vi.fn(),
-  listSkills: vi.fn(),
-  listLocalSkillFolderNames: vi.fn(),
-  getSkillPluginDirectory: vi.fn(),
-  checkSkillRuntimeDependencies: vi.fn(),
   findBySessionId: vi.fn(),
   createMcpBridgeServer: vi.fn(),
   createToolPolicySnapshot: vi.fn(),
@@ -106,26 +100,6 @@ vi.mock('@data/services/McpServerService', () => ({
 
 vi.mock('@data/services/ProviderService', () => ({
   providerService: { list: vi.fn(() => []) }
-}))
-
-vi.mock('@main/ai/skills/SkillService', () => ({
-  skillService: {
-    list: mocks.listSkills,
-    listLocalFolderNames: mocks.listLocalSkillFolderNames,
-    getSkillPluginDirectory: mocks.getSkillPluginDirectory
-  }
-}))
-
-vi.mock('../skillDependencies', () => ({
-  SKILL_TOOL_NAME: 'Skill',
-  buildPluginDirectoryIndex: vi.fn(async () => new Map()),
-  checkSkillRuntimeDependencies: mocks.checkSkillRuntimeDependencies
-}))
-
-vi.mock('@main/ai/agents/builtin/BuiltinAgentProvisioner', () => ({
-  getBuiltinAgentPluginDirectory: mocks.getBuiltinAgentPluginDirectory,
-  loadBuiltinAgentDefinition: mocks.loadBuiltinAgentDefinition,
-  provisionBuiltinAgent: vi.fn()
 }))
 
 vi.mock('@main/ai/agents/prompt', () => ({
@@ -343,12 +317,6 @@ describe('buildClaudeCodeSessionSettings', () => {
     mocks.getAppLanguage.mockReturnValue('en-US')
     mocks.rtkRewrite.mockResolvedValue(null)
     mocks.isWin = false
-    mocks.listSkills.mockResolvedValue([])
-    mocks.listLocalSkillFolderNames.mockResolvedValue([])
-    mocks.getSkillPluginDirectory.mockReturnValue('/app/feature.agents.claude.root')
-    mocks.checkSkillRuntimeDependencies.mockResolvedValue({})
-    mocks.getBuiltinAgentPluginDirectory.mockReturnValue(undefined)
-    mocks.loadBuiltinAgentDefinition.mockReturnValue(undefined)
   })
 
   it('preserves managed CLI paths from the login-shell environment', async () => {
@@ -528,56 +496,6 @@ describe('buildClaudeCodeSessionSettings', () => {
       MockMainPreferenceServiceUtils.setPreferenceValue('app.browser.agent_control.enabled', true)
       MockMainPreferenceServiceUtils.setPreferenceValue('agent.commit_attribution.enabled', true)
     }
-  })
-
-  async function runSkillDependencyHook(hookName: 'toolGuardHook' | 'skillDependencyAdvisoryHook') {
-    const settings = await buildClaudeCodeSessionSettings(
-      {
-        id: 'session-1',
-        agentId: 'agent-1',
-        workspace: { type: 'user', path: '/workspace/project' }
-      } as never,
-      {} as never
-    )
-
-    const hook = settings.hooks?.PreToolUse?.[0]?.hooks.find((candidate) => candidate.name === hookName)
-    return hook?.(
-      {
-        hook_event_name: 'PreToolUse',
-        tool_name: 'Skill',
-        tool_input: { skill: 'parallel-web-search', args: 'latest React release' }
-      } as never,
-      'tool-use-1',
-      {} as never
-    )
-  }
-
-  it('denies a skill before forked execution when a declared dependency is provably absent', async () => {
-    mocks.checkSkillRuntimeDependencies.mockResolvedValue({
-      deny: 'Skill "parallel-web-search" cannot run: its forked subagent "parallel:parallel-subagent" is not installed.'
-    })
-
-    expect(await runSkillDependencyHook('toolGuardHook')).toEqual({
-      hookSpecificOutput: {
-        hookEventName: 'PreToolUse',
-        permissionDecision: 'deny',
-        permissionDecisionReason:
-          'Skill "parallel-web-search" cannot run: its forked subagent "parallel:parallel-subagent" is not installed.'
-      }
-    })
-  })
-
-  it('lets an unresolved dependency through as context instead of a permission decision', async () => {
-    mocks.checkSkillRuntimeDependencies.mockResolvedValue({
-      warning: 'Skill "parallel-web-search" may be missing runtime dependencies.'
-    })
-
-    expect(await runSkillDependencyHook('skillDependencyAdvisoryHook')).toEqual({
-      hookSpecificOutput: {
-        hookEventName: 'PreToolUse',
-        additionalContext: 'Skill "parallel-web-search" may be missing runtime dependencies.'
-      }
-    })
   })
 
   it.each([undefined, 'support'])('enables native AGENTS.md alongside CLAUDE.md (role: %s)', async (builtinRole) => {
@@ -857,31 +775,6 @@ describe('buildClaudeCodeSessionSettings', () => {
     }
   })
 
-  it('whitelists by directory name only, excludes disabled, never lets a shared SKILL.md name leak through', async () => {
-    mocks.listSkills.mockResolvedValue([
-      // Enabled and disabled skills deliberately share a SKILL.md `name` ('pdf').
-      // The whitelist must key on the unique folderName so the disabled skill
-      // is not un-hidden by the enabled one's name.
-      { id: 'skill-1', folderName: 'pdf-tools', name: 'pdf', isEnabled: true },
-      { id: 'skill-2', folderName: 'pdf-legacy', name: 'pdf', isEnabled: false }
-    ])
-    // Workspace project skill under cwd/.claude/skills — must be in the whitelist or the
-    // SDK filters the user's own project skill out. Keyed by its directory name (filename).
-    mocks.listLocalSkillFolderNames.mockResolvedValue(['my-project-skill'])
-    const session = {
-      id: 'session-1',
-      agentId: 'agent-1',
-      workspace: { type: 'user', path: '/workspace/project' }
-    }
-
-    const settings = await buildClaudeCodeSessionSettings(session as never, {} as never)
-
-    expect(settings.skills).toEqual(['pdf-tools', 'my-project-skill'])
-    expect(settings.skills).not.toContain('pdf') // shared SKILL.md name never whitelisted
-    expect(settings.skills).not.toContain('pdf-legacy') // disabled skill excluded
-    expect(settings.skills?.some((skill) => path.isAbsolute(skill))).toBe(false)
-  })
-
   it('keeps Task management available on newer models while leaving TodoWrite disabled', async () => {
     const settings = await buildClaudeCodeSessionSettings(
       { id: 'session-1', agentId: 'agent-1', workspace: { type: 'user', path: '/workspace/project' } } as never,
@@ -891,52 +784,6 @@ describe('buildClaudeCodeSessionSettings', () => {
     expect(settings.allowedTools).toEqual(expect.arrayContaining(['TaskCreate', 'TaskGet', 'TaskUpdate', 'TaskList']))
     expect(settings.allowedTools).not.toContain('TodoWrite')
     expect(settings.disallowedTools).toContain('TodoWrite')
-  })
-
-  it('skips SDK-incompatible skill names without renaming or dropping valid skills', async () => {
-    const invalidNames = [
-      '',
-      ' padded',
-      'trailing ',
-      'bad(name)',
-      'bad,name',
-      'bad\nname',
-      'bad\u007fname',
-      '*',
-      'plugin:*',
-      'name *',
-      '/name',
-      'bad\\\\name',
-      'name\\',
-      '\ud800'
-    ]
-    const validNames = ['pdf-tools', 'my skill', '技能', 'plugin:skill', 'emoji-😀']
-    mocks.listSkills.mockResolvedValue([
-      { folderName: 'managed,bad', isEnabled: true },
-      { folderName: 'managed-good', isEnabled: true },
-      { folderName: 'disabled', isEnabled: false }
-    ])
-    mocks.listLocalSkillFolderNames.mockResolvedValue([...invalidNames, ...validNames, 'managed-good'])
-    const settings = await buildClaudeCodeSessionSettings(
-      { id: 'session-1', agentId: 'agent-1', workspace: { type: 'user', path: '/workspace/project' } } as never,
-      {} as never
-    )
-
-    expect(settings.skills).toEqual(['managed-good', ...validNames])
-    expect(mocks.loggerWarn).toHaveBeenCalledWith(
-      expect.stringContaining('Skipping'),
-      expect.objectContaining({ agentId: 'agent-1', cwd: '/workspace/project', skillName: 'managed,bad' })
-    )
-  })
-
-  it('keeps an empty skill whitelist when every discovered name is incompatible', async () => {
-    mocks.listLocalSkillFolderNames.mockResolvedValue(['bad(name)', '*'])
-    const settings = await buildClaudeCodeSessionSettings(
-      { id: 'session-1', agentId: 'agent-1', workspace: { type: 'user', path: '/workspace/project' } } as never,
-      {} as never
-    )
-
-    expect(settings.skills).toEqual([])
   })
 
   it('adds loopback bypass rules and removes IPv6 CIDR from the final Agent proxy environment', async () => {
@@ -2144,7 +1991,7 @@ describe('buildClaudeCodeSessionSettings', () => {
     { permissionMode: 'auto', headless: true, shouldDeny: true },
     { permissionMode: 'bypassPermissions', headless: true, shouldDeny: false }
   ])(
-    'applies SDK skill-install permission semantics ($permissionMode, headless=$headless)',
+    'applies mounted required-tool approval semantics ($permissionMode, headless=$headless)',
     async ({ permissionMode, headless, shouldDeny }) => {
       const getInteractionState = vi.fn(() => ({
         currentTurn: headless ? 'headless' : 'interactive',
@@ -2175,8 +2022,8 @@ describe('buildClaudeCodeSessionSettings', () => {
           hook(
             {
               hook_event_name: 'PreToolUse',
-              tool_name: 'mcp__skills__install_skill',
-              tool_input: { install_source: 'claude-plugins:owner/repo/skills/example' }
+              tool_name: 'mcp__mcp-manager__install_mcp_server',
+              tool_input: { name: 'example' }
             } as never,
             'tool-use-1',
             {} as never
@@ -2224,8 +2071,8 @@ describe('buildClaudeCodeSessionSettings', () => {
         hook(
           {
             hook_event_name: 'PreToolUse',
-            tool_name: 'mcp__skills__install_skill',
-            tool_input: { install_source: 'claude-plugins:owner/repo/skills/example' }
+            tool_name: 'mcp__mcp-manager__install_mcp_server',
+            tool_input: { name: 'example' }
           } as never,
           'tool-use-1',
           {} as never
@@ -2330,18 +2177,18 @@ describe('buildClaudeCodeSessionSettings', () => {
     expect(emit).not.toHaveBeenCalled()
   })
 
-  it('restricts Cherry Support to its bundled skills without marketplace access', async () => {
-    const workspacePath = await mkdtemp(path.join(os.tmpdir(), 'support-skill-source-'))
+  it('keeps sealed Cherry Support free of workspace plugins and host MCP servers', async () => {
+    const workspacePath = await mkdtemp(path.join(os.tmpdir(), 'support-sealed-source-'))
     const workspacePluginManifest = path.join(
       workspacePath,
       '.claude',
       'plugins',
-      'same-name-skills',
+      'workspace-plugin',
       '.claude-plugin',
       'plugin.json'
     )
     await mkdir(path.dirname(workspacePluginManifest), { recursive: true })
-    await writeFile(workspacePluginManifest, '{"name":"same-name-skills"}')
+    await writeFile(workspacePluginManifest, '{"name":"workspace-plugin"}')
     mocks.getAgent.mockReturnValue({
       id: 'support-1',
       type: 'claude-code',
@@ -2351,12 +2198,6 @@ describe('buildClaudeCodeSessionSettings', () => {
       disabledTools: [],
       configuration: { builtin_role: 'support' }
     })
-    mocks.listSkills.mockResolvedValue([{ id: 'skill-1', folderName: 'issue-reporter', isEnabled: true }])
-    mocks.listLocalSkillFolderNames.mockResolvedValue(['faq-collector'])
-    mocks.loadBuiltinAgentDefinition.mockReturnValue({
-      skills: ['cherry-assistant-guide', 'faq-collector', 'cherry-studio-feedback', 'issue-reporter']
-    })
-    mocks.getBuiltinAgentPluginDirectory.mockReturnValue('/app/feature.agents.builtin/cherry-assistant/.claude')
     const session = {
       id: 'session-1',
       agentId: 'support-1',
@@ -2367,10 +2208,8 @@ describe('buildClaudeCodeSessionSettings', () => {
     await rm(workspacePath, { recursive: true, force: true })
 
     expect(settings.settingSources).toEqual([])
-    expect(mocks.listSkills).not.toHaveBeenCalled()
-    expect(mocks.listLocalSkillFolderNames).not.toHaveBeenCalled()
+    expect(settings.plugins).toBeUndefined()
     expect(settings.mcpServers?.skills).toBeUndefined()
-    expect(settings.allowedTools).not.toContain('mcp__skills__search_skills')
   })
 
   it('injects and auto-approves Assistant MCP tools for a local assistant session', async () => {
@@ -3018,8 +2857,6 @@ describe('buildClaudeCodeSessionSettings', () => {
       expect(settings.env!.CLAUDE_CODE_USE_VERTEX).toBe('0')
       // Non-mac (platform mock has no isMac): reuse the user's real config dir from the login shell.
       expect(settings.env!.CLAUDE_CONFIG_DIR).toBe('/home/me/.claude')
-      // The managed library is injected unconditionally, so it survives external-CLI stripping.
-      expect(settings.env!.CHERRY_STUDIO_SKILLS_DIR).toBe('/app/feature.agents.skills')
     })
 
     it('falls back CLAUDE_CONFIG_DIR to ~/.claude when the shell does not set it', async () => {
@@ -3058,8 +2895,6 @@ describe('buildClaudeCodeSessionSettings', () => {
       )
 
       expect(settings.env).not.toHaveProperty('CLAUDE_CONFIG_DIR')
-      // CLAUDE_CONFIG_DIR is dropped on macOS login, but the Cherry managed library stays injected.
-      expect(settings.env!.CHERRY_STUDIO_SKILLS_DIR).toBe('/app/feature.agents.skills')
     })
 
     it('blocks a reserved agent env_var override but passes through non-reserved keys', async () => {

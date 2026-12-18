@@ -1,79 +1,68 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { createElement, type PropsWithChildren } from 'react'
-import { SWRConfig } from 'swr'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { toast } from '@renderer/services/toast'
-import type { CherryCloudAccountReceipt, CherryCloudStatus } from '@shared/ipc/schemas/cherryCloud'
+import type { CherryCloudStatus } from '@shared/ipc/schemas/cherryCloud'
 
 import { useCherryAccountSession } from '../useCherryAccountSession'
 
 const request = vi.mocked(window.api.ipcApi.request)
-let current: CherryCloudAccountReceipt
-const listeners = new Set<(receipt: CherryCloudAccountReceipt) => void>()
-function receipt(phase: CherryCloudStatus['phase'], revision = 1): CherryCloudAccountReceipt {
+let current: CherryCloudStatus
+const listeners = new Set<(status: CherryCloudStatus) => void>()
+
+function statusOf(phase: CherryCloudStatus['phase'], revision = 1): CherryCloudStatus {
   return {
-    status: {
-      phase,
-      accountId: phase === 'signed-in' ? 'account-1' : null,
-      displayName: null,
-      scopeId: phase === 'signed-in' ? 'in' : 'out',
-      revision
-    },
-    reason: 'initial',
-    account: { freshness: 'unknown', error: null },
-    models: { freshness: 'unknown', error: null },
-    plans: { freshness: 'unknown', error: null }
+    phase,
+    revision,
+    accountId: phase === 'signed-in' ? 'account-1' : null,
+    displayName: null
   }
 }
-function publish(next: CherryCloudAccountReceipt) {
+function publish(next: CherryCloudStatus) {
   current = next
   listeners.forEach((listener) => listener(next))
 }
-function wrapper() {
-  const cache = new Map()
-  return ({ children }: PropsWithChildren) => createElement(SWRConfig, { value: { provider: () => cache } }, children)
-}
+
 beforeEach(() => {
   vi.clearAllMocks()
   listeners.clear()
-  current = receipt('signed-out')
-  request.mockImplementation(async () => ({ ok: true, data: current }))
+  current = statusOf('signed-out')
+  request.mockImplementation(async (route) =>
+    route === 'cherry_cloud.status.get' ? { ok: true, data: current } : { ok: true, data: undefined }
+  )
   vi.mocked(window.api.ipcApi.on).mockImplementation((event, listener) => {
-    if (event === 'cherry_cloud.account_changed') listeners.add(listener)
+    if (event === 'cherry_cloud.status_changed') listeners.add(listener as (status: CherryCloudStatus) => void)
     return () => {
-      listeners.delete(listener)
+      listeners.delete(listener as (status: CherryCloudStatus) => void)
     }
   })
 })
 
-describe('useCherryAccountSession receipt projection', () => {
-  it('keeps known status ready while its background snapshot is pending', async () => {
-    const cached = wrapper()
-    const first = renderHook(() => useCherryAccountSession(), { wrapper: cached })
-    await waitFor(() => expect(first.result.current.loadState).toBe('ready'))
-    first.unmount()
-    const pending = Promise.withResolvers<{ ok: true; data: CherryCloudAccountReceipt }>()
-    request.mockReturnValueOnce(pending.promise)
-    const second = renderHook(() => useCherryAccountSession(), { wrapper: cached })
-    expect(second.result.current.status?.phase).toBe('signed-out')
-    expect(second.result.current.loadState).toBe('ready')
-    await act(async () => {
-      pending.resolve({ ok: true, data: receipt('signed-in', 2) })
-    })
+describe('useCherryAccountSession', () => {
+  it('loads the account status and exposes it as ready', async () => {
+    current = statusOf('signed-in', 3)
+    const { result } = renderHook(() => useCherryAccountSession())
+
+    await waitFor(() => expect(result.current.loadState).toBe('ready'))
+    expect(result.current.status).toEqual(current)
   })
-  it('does not let an older request replace a newer receipt event', async () => {
-    const pending = Promise.withResolvers<{ ok: true; data: CherryCloudAccountReceipt }>()
+
+  it('does not let an older status response replace a newer status event', async () => {
+    const pending = Promise.withResolvers<{ ok: true; data: CherryCloudStatus }>()
     request.mockReturnValueOnce(pending.promise)
-    const { result } = renderHook(() => useCherryAccountSession(), { wrapper: wrapper() })
-    act(() => publish(receipt('signed-in', 2)))
+    const { result } = renderHook(() => useCherryAccountSession())
+
+    act(() => publish(statusOf('signed-in', 2)))
     await act(async () => {
-      pending.resolve({ ok: true, data: receipt('signed-out') })
+      pending.resolve({ ok: true, data: statusOf('signed-out', 1) })
     })
+
     expect(result.current.status?.phase).toBe('signed-in')
+    expect(result.current.status?.revision).toBe(2)
   })
+
   it('reports a terminal login failure after normal authorizing and signed-out progress', async () => {
-    const { result } = renderHook(() => useCherryAccountSession(), { wrapper: wrapper() })
+    const { result } = renderHook(() => useCherryAccountSession())
     await waitFor(() => expect(result.current.loadState).toBe('ready'))
     const pending = Promise.withResolvers<never>()
     request.mockImplementationOnce(() => pending.promise)
@@ -81,8 +70,8 @@ describe('useCherryAccountSession receipt projection', () => {
     act(() => {
       login = result.current.login()
     })
-    act(() => publish(receipt('authorizing', 2)))
-    act(() => publish(receipt('signed-out', 3)))
+    act(() => publish(statusOf('authorizing', 2)))
+    act(() => publish(statusOf('signed-out', 3)))
     await act(async () => {
       pending.reject(new Error('browser unavailable'))
       await login
@@ -91,16 +80,17 @@ describe('useCherryAccountSession receipt projection', () => {
     expect(result.current.isAuthorizing).toBe(false)
     expect(result.current.status?.phase).toBe('signed-out')
   })
+
   it.each(['login', 'cancelLogin', 'revokeSession'] as const)(
-    'settles %s from the owner and reloads its snapshot',
+    'settles %s from the owner and reloads its status',
     async (action) => {
-      const { result } = renderHook(() => useCherryAccountSession(), { wrapper: wrapper() })
+      const { result } = renderHook(() => useCherryAccountSession())
       await waitFor(() => expect(result.current.loadState).toBe('ready'))
       request.mockImplementationOnce(async () => {
-        current = receipt(action === 'login' ? 'signed-in' : 'signed-out', 2)
+        current = statusOf(action === 'login' ? 'signed-in' : 'signed-out', 2)
         return {
           ok: true,
-          data: action === 'login' ? { outcome: 'signed-in', status: current.status } : current.status
+          data: action === 'login' ? { outcome: 'signed-in', status: current } : current
         }
       })
       await act(() => result.current[action]())
@@ -108,11 +98,20 @@ describe('useCherryAccountSession receipt projection', () => {
       expect(
         result.current.isStartingLogin || result.current.isCancellingLogin || result.current.isRevokingSession
       ).toBe(false)
+      expect(request).toHaveBeenCalledWith(
+        action === 'login'
+          ? 'cherry_cloud.login.start'
+          : action === 'cancelLogin'
+            ? 'cherry_cloud.login.cancel'
+            : 'cherry_cloud.session.revoke',
+        undefined
+      )
     }
   )
+
   it('does not report an abandoned component action failure', async () => {
     const pending = Promise.withResolvers<never>()
-    const hook = renderHook(() => useCherryAccountSession(), { wrapper: wrapper() })
+    const hook = renderHook(() => useCherryAccountSession())
     await waitFor(() => expect(hook.result.current.loadState).toBe('ready'))
     request.mockReturnValueOnce(pending.promise)
     const login = hook.result.current.login()

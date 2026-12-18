@@ -19,7 +19,6 @@ import { sendChatMarker } from '../helpers/chat'
 import { ensureCustomChatProvider, selectVisibleModel } from '../helpers/models'
 import { dismissOnboarding, selectSidebarApp } from '../helpers/navigation'
 import { closeSettings, openMcpServers, openSettingsSection } from '../helpers/settings'
-import { skillChatTrigger } from '../scenarios/skillChatTrigger'
 import { toolSettings } from '../scenarios/toolSettings'
 
 async function openSkillsPanel(page: Parameters<typeof selectSidebarApp>[0]): Promise<void> {
@@ -328,8 +327,4 @@ test(...caseDefinition('A-02'), async ({ app, mainWindow: page }) => {
 
 test(...caseDefinition('MP-139'), async ({ app, mainWindow: page }, testInfo) => {
   await toolSettings(app, page, testInfo)
-})
-
-test(...caseDefinition('MP-138'), async ({ app, mainWindow: page }, testInfo) => {
-  await skillChatTrigger(app, page, testInfo)
 })

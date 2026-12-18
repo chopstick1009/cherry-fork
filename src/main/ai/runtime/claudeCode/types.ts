@@ -31,9 +31,7 @@ export type {
  * SDK's `Options`; `model` / `abortController` / `prompt` / `outputFormat`
  * are managed by the language model internally.
  */
-export type ClaudeCodeSettings = Omit<Options, 'model' | 'abortController' | 'prompt' | 'outputFormat'> & {
-  /** Skill names enabled for this session; SDK Options.skills is not a path list. */
-  skills?: string[]
+export type ClaudeCodeSettings = Omit<Options, 'model' | 'abortController' | 'prompt' | 'outputFormat' | 'skills'> & {
   /**
    * Per-stream holder for the controller's `enqueue` binding. `canUseTool`
    * calls `emit` to inject a `tool-approval-request` part into the live

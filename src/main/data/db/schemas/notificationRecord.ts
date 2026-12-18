@@ -1,8 +1,10 @@
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
-import type { NotificationCategory, NotificationTarget } from '@shared/data/types/notification'
-
 import { uuidPrimaryKey } from './_columnHelpers'
+
+// Dormant compatibility contract: the notification feature was removed; these rows are kept as-is.
+type NotificationCategory = 'system' | 'usage' | 'official'
+type NotificationTarget = { kind: string; [key: string]: unknown }
 
 export const notificationRecordTable = sqliteTable(
   'notification_record',

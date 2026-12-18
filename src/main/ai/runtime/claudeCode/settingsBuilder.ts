@@ -18,16 +18,7 @@ import { application } from '@application'
 import { agentService } from '@data/services/AgentService'
 import { loggerService } from '@logger'
 import { ensureAgentDataDirectory } from '@main/ai/agents/agentDataDirectory'
-import {
-  resolveAgentCapabilities,
-  resolveAutomationAccess,
-  resolveMountedMcpServers
-} from '@main/ai/agents/builtin/builtinAgentCapabilities'
-import { BUILTIN_AGENT_PLUGIN_NAME } from '@main/ai/agents/builtin/builtinAgentDefinition'
-import {
-  getBuiltinAgentPluginDirectory,
-  loadBuiltinAgentDefinition
-} from '@main/ai/agents/builtin/BuiltinAgentProvisioner'
+import { resolveAgentCapabilities, resolveMountedMcpServers } from '@main/ai/agents/builtin/builtinAgentCapabilities'
 import {
   type AgentNotificationContext,
   type LinkedChannelSnapshot,
@@ -43,8 +34,6 @@ import {
   prepareAgentSessionWorkspaceDirectory
 } from '@main/ai/runtime/agentSessionWorkspace'
 import { buildCitationsGuidance } from '@main/ai/runtime/citationsGuidance'
-import { isAutomationSkillAvailable } from '@main/ai/skills/automationSkills'
-import { skillService } from '@main/ai/skills/SkillService'
 import {
   findBuiltinToolPolicy,
   listBuiltinToolPolicies,
@@ -93,7 +82,6 @@ import {
 } from './guardRules'
 import { buildClaudeCodeHooks, surfaceExitPlanModeInput } from './hooks'
 import { buildMcpServers, buildMcpToolMetadata, warmAgentMcpToolCaches } from './mcpCatalog'
-import { buildPluginDirectoryIndex } from './skillDependencies'
 import { decisionToPermissionResult } from './ToolApprovalRegistry'
 import type { ClaudeCodeSettings, McpToolDisplayMetadata } from './types'
 
@@ -185,8 +173,6 @@ export async function buildClaudeCodeSessionSettings(
     throw new Error(`Agent not found for session ${session.id}: ${session.agentId}`)
   }
   const agentConfig = agent.configuration
-  const builtinRole = agentConfig?.builtin_role as string | undefined
-  const builtinPluginDirectory = builtinRole ? getBuiltinAgentPluginDirectory(builtinRole) : undefined
   const linkedChannelSnapshot =
     options?.linkedChannelSnapshot === undefined
       ? resolveLinkedNotifyChannel(session.id, agent.id)
@@ -211,20 +197,7 @@ export async function buildClaudeCodeSessionSettings(
     discoverPlugins(cwd, agent.id)
   ])
   const mcpWarm = await mcpWarmPromise
-  const needsPrivateSkillPlugin = isExternalCliProvider(provider) || Boolean(builtinRole)
-  const localPlugin = (pluginPath: string) => ({ type: 'local' as const, path: pluginPath, skipMcpDiscovery: true })
-  const plugins =
-    capabilities.environment === 'sealed'
-      ? builtinPluginDirectory
-        ? [localPlugin(builtinPluginDirectory)]
-        : undefined
-      : needsPrivateSkillPlugin || builtinPluginDirectory
-        ? [
-            ...(workspacePlugins ?? []),
-            ...(needsPrivateSkillPlugin ? [localPlugin(skillService.getSkillPluginDirectory())] : []),
-            ...(builtinPluginDirectory ? [localPlugin(builtinPluginDirectory)] : [])
-          ]
-        : workspacePlugins
+  const plugins = capabilities.environment === 'sealed' ? undefined : workspacePlugins
 
   // 4. Tool permissions — shared emitter holder between settings and
   // `canUseTool` so the language model's stream controller can populate
@@ -239,7 +212,6 @@ export async function buildClaudeCodeSessionSettings(
     agent,
     mountedServers,
     agentDataPath,
-    await buildPluginDirectoryIndex(plugins?.map((plugin) => plugin.path) ?? []),
     options?.supportsImages !== false
   )
 
@@ -306,12 +278,7 @@ export async function buildClaudeCodeSessionSettings(
     ...adjustAllowedToolsForMcp(mountedServers, disallowedTools)
   ]
 
-  // 9. Skills — pass the SDK skill-name whitelist (managed skills enabled for this
-  // agent + the workspace's own .claude/skills). The CLAUDE_CONFIG_DIR/skills mirror
-  // is maintained by SkillService (install/uninstall/startup), not here.
-  const skills = await buildSkillWhitelist(agent, cwd, linkedChannelSnapshot !== null)
-
-  // 10. Build settings
+  // 9. Build settings
   const declaredContextWindow = options?.contextWindow
   const requestedOutputTokens = resolveRequestedOutputTokens(
     declaredContextWindow,
@@ -372,7 +339,6 @@ export async function buildClaudeCodeSessionSettings(
     allowedTools: finalAllowedTools,
     disallowedTools,
     plugins,
-    skills,
     canUseTool,
     hooks,
     approvalEmitter,
@@ -397,76 +363,6 @@ export const assertClaudeCodeWorkspaceDirectory = assertAgentSessionWorkspaceDir
 // their responsibility modules.
 export { getClaudeCodeLoginShellEnvironment, resolveClaudeExecutablePath } from './environment'
 export { buildMcpServers } from './mcpCatalog'
-
-/**
- * Compute the SDK `Options.skills` whitelist for a session.
- *
- * Cherry Support is intentionally limited to canonical names from its bundled
- * plugin. Plugin qualification prevents project or managed skills with the
- * same unqualified name from satisfying the SDK filter. Other agents merge
- * the sources below.
- *
- * `Options.skills` is a *filter over everything the SDK discovers* — both the
- * managed mirror under CLAUDE_CONFIG_DIR/skills (maintained by `SkillService`)
- * and the workspace's own `cwd/.claude/skills`. So the whitelist must list:
- *   - the agent's enabled managed skills, and
- *   - the workspace's project-local skills (omitting them would filter the
- *     user's own project skills out of their session).
- *
- * For other agents, we match by directory name (`folderName` for managed
- * skills and the `.claude/skills/<dir>` name for workspace skills), preserving
- * their existing discovery behavior.
- *
- * Read-only: the filesystem mirror is maintained at install / uninstall /
- * startup reconcile, never here — so concurrent session builds never race.
- */
-export async function buildSkillWhitelist(
-  agent: Pick<AgentEntity, 'id' | 'configuration' | 'disabledTools'>,
-  cwd: string,
-  channelLinked = false
-): Promise<string[]> {
-  const builtinRole = agent.configuration?.builtin_role as string | undefined
-  const bundledNames = builtinRole ? (loadBuiltinAgentDefinition(builtinRole)?.skills ?? []) : []
-  let names = bundledNames.map((skill) => `${BUILTIN_AGENT_PLUGIN_NAME}:${skill}`)
-  if (resolveAgentCapabilities(agent).environment !== 'sealed') {
-    const [installedSkills, workspaceNames] = await Promise.all([
-      skillService.list({ agentId: agent.id }),
-      skillService.listLocalFolderNames(cwd)
-    ])
-    const access = resolveAutomationAccess(agent, {
-      channelLinked,
-      browserEnabled: application.get('PreferenceService').get('app.browser.agent_control.enabled'),
-      computerUseEnabled: application.get('PreferenceService').get('app.computer_use.agent_control.enabled')
-    })
-    const enabledNames = installedSkills
-      .filter((skill) => skill.isEnabled && isAutomationSkillAvailable(skill, access))
-      .map((skill) => skill.folderName)
-    names = [...enabledNames, ...workspaceNames, ...bundledNames]
-  }
-
-  // The SDK validates the entire list before spawning; never rewrite a name into a different skill.
-  return [...new Set(names)].filter((name) => {
-    const valid =
-      name.length > 0 &&
-      name === name.trim() &&
-      name.isWellFormed() &&
-      !/[(),\p{Cc}]/u.test(name) &&
-      name !== '*' &&
-      !name.endsWith(':*') &&
-      !name.endsWith(' *') &&
-      !name.startsWith('/') &&
-      !name.includes('\\\\') &&
-      !name.endsWith('\\')
-    if (!valid) {
-      logger.warn('Skipping SDK-incompatible skill name; rename its directory to enable it', {
-        agentId: agent.id,
-        cwd,
-        skillName: name
-      })
-    }
-    return valid
-  })
-}
 
 async function discoverPlugins(cwd: string, agentId: string): Promise<SdkPluginConfig[] | undefined> {
   try {
@@ -495,7 +391,6 @@ async function buildToolPermissions(
   agent: AgentEntity,
   mountedServers: ReadonlySet<string>,
   agentDataPath: string,
-  pluginDirectories: ReadonlyMap<string, string>,
   supportsImages: boolean
 ): Promise<{
   canUseTool: CanUseTool
@@ -567,7 +462,6 @@ async function buildToolPermissions(
           permissionMode,
           builtinRole,
           mountedServers,
-          pluginDirectories,
           cwd,
           agentDataPath,
           interaction: interactionState,
@@ -721,7 +615,6 @@ async function buildToolPermissions(
     agentDataPath,
     builtinRole,
     mountedServers,
-    pluginDirectories,
     supportsImages
   })
 
@@ -809,7 +702,6 @@ export function adjustAllowedToolsForMcp(
 }
 
 function getSettingSources(provider: Provider): Array<'user' | 'project' | 'local'> {
-  // Managed skills are mirrored under Cherry's isolated CLAUDE_CONFIG_DIR/skills, which Claude Code loads from the
-  // user source. Login providers point CLAUDE_CONFIG_DIR at the user's real CLI config, so keep that source isolated.
+  // Login providers point CLAUDE_CONFIG_DIR at the user's real CLI config, so keep that source isolated.
   return isExternalCliProvider(provider) ? ['project', 'local'] : ['user', 'project', 'local']
 }

@@ -4,15 +4,10 @@ import { knowledgeBaseService } from '@data/services/KnowledgeBaseService'
 import { knowledgeItemService } from '@data/services/KnowledgeItemService'
 import { loggerService } from '@logger'
 import type { JobContext, JobHandler } from '@main/core/job/types'
-import { t } from '@main/i18n'
 import { isDataApiNotFoundError } from '@shared/data/api/errors'
 import { LOCAL_EMBEDDING_UNIQUE_MODEL_ID } from '@shared/data/presets/localEmbedding'
 import type { KnowledgeBase } from '@shared/data/types/knowledge'
-import {
-  getKnowledgeItemDisplayTitle,
-  isCompletedVectorKnowledgeBase,
-  KNOWLEDGE_ITEM_ERROR_EMPTY_INDEXABLE_TEXT
-} from '@shared/data/types/knowledge'
+import { isCompletedVectorKnowledgeBase, KNOWLEDGE_ITEM_ERROR_EMPTY_INDEXABLE_TEXT } from '@shared/data/types/knowledge'
 import type { KeyedMutex } from '@shared/utils/async'
 
 import type { IndexableKnowledgeItem } from '../items'
@@ -138,26 +133,6 @@ export function createIndexDocumentsJobHandler(
 
     async onSettled(event) {
       await markKnowledgeItemFailedOnSettled(event, logger, 'Failed to flip knowledge item to failed in onSettled')
-      if (event.status !== 'completed' || !(event.output as { embedded?: boolean } | undefined)?.embedded) return
-      try {
-        const item = knowledgeItemService.getById(event.input.itemId)
-        if (item.status === 'deleting') return
-        const base = knowledgeBaseService.getById(event.input.baseId)
-        await application.get('NotificationService').publish(
-          {
-            eventKey: `knowledge:${event.jobId}`,
-            category: 'system',
-            kind: 'knowledge-complete',
-            title: t('notification.center.knowledge_complete'),
-            message: `${base.name} · ${getKnowledgeItemDisplayTitle(item)}`,
-            createdAt: Date.now(),
-            target: { kind: 'knowledge', baseId: base.id }
-          },
-          { source: 'knowledge' }
-        )
-      } catch (error) {
-        logger.warn('Failed to publish knowledge completion', { jobId: event.jobId, error })
-      }
     }
   }
 }

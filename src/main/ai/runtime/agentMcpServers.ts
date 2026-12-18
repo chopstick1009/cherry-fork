@@ -17,7 +17,6 @@ import { createAutomationReplServer } from '@main/ai/mcp/servers/automationRepl'
 import { createCherryToolsServer } from '@main/ai/mcp/servers/cherryBuiltinTools'
 import { createDoctorServer } from '@main/ai/mcp/servers/doctor'
 import { createMcpManagerServer } from '@main/ai/mcp/servers/mcpManager'
-import { createSkillsServer } from '@main/ai/mcp/servers/skills'
 import { CHERRY_MCP_SERVER } from '@main/ai/toolApproval/builtinToolPolicy'
 import { resolveKnowledgeBaseScope } from '@main/ai/utils/knowledgeScope'
 import type { AgentChannelEntity } from '@shared/data/api/schemas/agentChannels'
@@ -138,12 +137,6 @@ export function buildAgentMcpServers(
     servers['agent-memory'] = {
       name: CHERRY_MCP_SERVER.AGENT_MEMORY,
       connect: serveAgentMcpServer(() => createAgentMemoryServer({ agentId: agent.id, agentDataPath }))
-    }
-  }
-  if (mountedServers.has(CHERRY_MCP_SERVER.SKILLS)) {
-    servers.skills = {
-      name: CHERRY_MCP_SERVER.SKILLS,
-      connect: serveAgentMcpServer(() => createSkillsServer(agent.id))
     }
   }
   if (mountedServers.has(CHERRY_MCP_SERVER.MCP_MANAGER)) {

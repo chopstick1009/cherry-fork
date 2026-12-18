@@ -388,9 +388,9 @@ describe('web install and update', () => {
     // Same model as install: offered optional leaves start on. Two tokens because apply
     // spends one, and the default and the explicit choice must both be observed.
     await seedInstalled()
-    fetchManifest.mockResolvedValue(remote({ optionalPermissions: ['notification.show'] }))
+    fetchManifest.mockResolvedValue(remote({ optionalPermissions: ['file.save'] }))
     const offered = await checkForUpdate(APP_ID)
-    expect(offered).toMatchObject({ status: 'ready', addedOptional: ['notification.show'] })
+    expect(offered).toMatchObject({ status: 'ready', addedOptional: ['file.save'] })
     fetchPackage.mockResolvedValue(downloadedFixture())
     await applyUpdate(APP_ID, { updateToken: offered.updateToken!, grantedOptional: [] })
     expect(
@@ -399,7 +399,7 @@ describe('web install and update', () => {
         .from(miniAppGrantTable)
         .all()
         .map((row) => row.permission)
-    ).not.toContain('notification.show')
+    ).not.toContain('file.save')
 
     // Back to 1.0.0 and forward again, this time with the default.
     await rollbackUpdate(APP_ID)
@@ -412,7 +412,7 @@ describe('web install and update', () => {
         .from(miniAppGrantTable)
         .all()
         .map((row) => row.permission)
-    ).toContain('notification.show')
+    ).toContain('file.save')
   })
 
   it('refuses a token issued for a different app', async () => {

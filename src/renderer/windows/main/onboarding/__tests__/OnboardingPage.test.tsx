@@ -8,11 +8,6 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  CHERRY_CLOUD_PROVIDER_ID,
-  CHERRYAI_DEFAULT_UNIQUE_MODEL_ID,
-  CHERRYAI_PROVIDER_ID
-} from '@shared/data/presets/cherryai'
 import { LATEST_PRIVACY_POLICY_VERSION } from '@shared/utils/constants'
 
 const addApiKeyMock = vi.fn()
@@ -68,38 +63,21 @@ vi.mock('@renderer/utils/appEdition', () => ({
   getAppEdition: () => cloudMocks.appEdition
 }))
 
-vi.mock('@renderer/ipc', () => {
-  let revision = 0
-  function receipt(status: {
-    phase: 'signed-out' | 'authorizing' | 'signed-in'
-    accountId: string | null
-    displayName: string | null
-  }) {
-    return {
-      status: { ...status, scopeId: status.accountId ?? status.phase, revision: ++revision },
-      reason: 'initial',
-      account: { freshness: 'unknown', error: null },
-      models: { freshness: 'unknown', error: null },
-      plans: { freshness: 'unknown', error: null }
-    }
-  }
-  return {
-    ipcApi: {
-      request: async (route: string, ...args: unknown[]) => {
-        if (route === 'cherry_cloud.account.get') return receipt(await cloudMocks.ipcRequest('cherry_cloud.status.get'))
-        const result = await cloudMocks.ipcRequest(route, ...args)
-        if (route === 'cherry_cloud.login.start' && result?.phase === 'authorizing') {
-          cloudMocks.statusListener?.(result)
-          return new Promise(() => undefined)
-        }
-        return result
+vi.mock('@renderer/ipc', () => ({
+  ipcApi: {
+    request: async (route: string, ...args: unknown[]) => {
+      const result = await cloudMocks.ipcRequest(route, ...args)
+      if (route === 'cherry_cloud.login.start' && result?.phase === 'authorizing') {
+        cloudMocks.statusListener?.(result)
+        return new Promise(() => undefined)
       }
-    },
-    useIpcOn: vi.fn((event: string, listener: (value: unknown) => void) => {
-      if (event === 'cherry_cloud.account_changed') cloudMocks.statusListener = (status) => listener(receipt(status))
-    })
-  }
-})
+      return result
+    }
+  },
+  useIpcOn: vi.fn((event: string, listener: (value: unknown) => void) => {
+    if (event === 'cherry_cloud.status_changed') cloudMocks.statusListener = listener
+  })
+}))
 
 vi.mock('@renderer/hooks/useProvider', () => ({
   useProvider: () => ({
@@ -195,14 +173,6 @@ describe('OnboardingPage', () => {
       if (route === 'cherry_cloud.status.get') return { phase: 'signed-out', accountId: null, displayName: null }
       if (route === 'cherry_cloud.login.start') return { phase: 'authorizing', accountId: null, displayName: null }
       if (route === 'cherry_cloud.login.cancel') return { phase: 'signed-out', accountId: null, displayName: null }
-      if (route === 'cherry_cloud.models.sync') {
-        return {
-          entitledModelIds: [],
-          freeModelIds: [],
-          availableModelIds: { agent: [], general: [] },
-          quotaExhaustedModelIds: []
-        }
-      }
       throw new Error(`Unexpected IPC route: ${route}`)
     })
     if (defaultUsePreferenceImplementation) {
@@ -378,27 +348,6 @@ describe('OnboardingPage', () => {
     expect(dataApiMocks.patch).toHaveBeenCalledTimes(2)
   })
 
-  it('does not allow CherryAI to satisfy the provider setup requirements', async () => {
-    enabledProvidersMock.splice(0, enabledProvidersMock.length, { id: 'cherryai', isEnabled: true })
-    enabledModelsMock.splice(0, enabledModelsMock.length, {
-      id: 'cherryai::qwen',
-      providerId: 'cherryai',
-      isEnabled: true,
-      capabilities: []
-    })
-    render(<OnboardingPage />)
-
-    await openProviderSetup()
-
-    const nextButton = screen.getByRole('button', { name: 'onboarding.provider_setup.next' })
-    expect(nextButton).toHaveAttribute('aria-disabled', 'true')
-    nextButton.focus()
-    expect(nextButton).toHaveFocus()
-    fireEvent.click(nextButton)
-    expect(screen.getByRole('heading', { name: 'onboarding.provider_setup.title' })).toBeInTheDocument()
-    expect(nextButton.parentElement).toHaveAttribute('data-title', 'onboarding.provider_setup.missing_provider')
-  })
-
   it('explains when an enabled provider has no enabled model', async () => {
     enabledModelsMock.splice(0)
     render(<OnboardingPage />)
@@ -447,38 +396,16 @@ describe('OnboardingPage', () => {
     expect(screen.getByRole('button', { name: /onboarding\.select_model\.start/ })).toBeDisabled()
   })
 
-  it('excludes CherryAI models, hides painting, and rejects built-in selections', async () => {
-    selectedModelsMock.defaultModel = { id: 'cherryai::qwen', providerId: CHERRYAI_PROVIDER_ID, capabilities: [] }
-    selectedModelsMock.quickModel = { id: 'cherryai::qwen', providerId: CHERRYAI_PROVIDER_ID, capabilities: [] }
-    selectedModelsMock.translateModel = { id: 'cherryai::qwen', providerId: CHERRYAI_PROVIDER_ID, capabilities: [] }
-    render(<OnboardingPage />)
-
-    await openModelSelection()
-
-    const modelSettingsProps = modelSettingsPropsMock.mock.lastCall?.[0]
-
-    expect(modelSettingsProps?.modelFilter?.({ providerId: CHERRYAI_PROVIDER_ID, capabilities: [] })).toBe(false)
-    expect(modelSettingsProps?.modelFilter?.({ providerId: CHERRY_CLOUD_PROVIDER_ID, capabilities: [] })).toBe(false)
-    expect(modelSettingsProps?.modelFilter?.({ providerId: 'openai', capabilities: [] })).toBe(true)
-    expect(screen.getByRole('button', { name: /onboarding\.select_model\.start/ })).toBeDisabled()
-  })
-
-  it.each([
-    ['an unconfigured seeded agent', null],
-    ['a legacy CherryAI-seeded agent', CHERRYAI_DEFAULT_UNIQUE_MODEL_ID]
-  ])('configures %s after the user selects a default model', async (_description, seededAgentModel) => {
+  it('configures seeded assistants and agents with no model after the user selects a default model', async () => {
     dataApiMocks.get.mockImplementation(async (path: string) => {
       if (path === '/assistants') {
-        return {
-          items: [{ id: 'assistant-1', modelId: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID }],
-          total: 1
-        }
+        return { items: [{ id: 'assistant-1', modelId: null }], total: 1 }
       }
       if (path === '/agents') {
         return {
           items: [
-            { id: 'assistant-agent', model: seededAgentModel, configuration: { builtin_role: 'assistant' } },
-            { id: 'support-agent', model: seededAgentModel, configuration: { builtin_role: 'support' } }
+            { id: 'assistant-agent', model: null, configuration: { builtin_role: 'assistant' } },
+            { id: 'support-agent', model: null, configuration: { builtin_role: 'support' } }
           ],
           total: 2
         }
@@ -511,8 +438,8 @@ describe('OnboardingPage', () => {
       if (path === '/assistants') {
         return {
           items: [
-            { id: 'assistant-1', modelId: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID },
-            { id: 'assistant-2', modelId: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID }
+            { id: 'assistant-1', modelId: null },
+            { id: 'assistant-2', modelId: null }
           ],
           total: 2
         }
@@ -688,73 +615,6 @@ describe('OnboardingPage', () => {
     expect(await screen.findByRole('button', { name: 'onboarding.welcome.login_cherry_cloud' })).toBeEnabled()
   })
 
-  it('selects the first available Cherry Cloud Agent model and completes onboarding', async () => {
-    const chatOnlyCloudModelId = `${CHERRY_CLOUD_PROVIDER_ID}::chat-only-model`
-    const firstCloudAgentModelId = `${CHERRY_CLOUD_PROVIDER_ID}::first-agent-model`
-    const secondCloudAgentModelId = `${CHERRY_CLOUD_PROVIDER_ID}::second-agent-model`
-    cloudMocks.appEdition = 'cn'
-    cloudMocks.ipcRequest.mockImplementation(async (route: string) => {
-      if (route === 'cherry_cloud.status.get') return { phase: 'signed-out', accountId: null, displayName: null }
-      if (route === 'cherry_cloud.models.sync') {
-        return {
-          entitledModelIds: [chatOnlyCloudModelId, firstCloudAgentModelId, secondCloudAgentModelId],
-          freeModelIds: [firstCloudAgentModelId, secondCloudAgentModelId],
-          availableModelIds: {
-            agent: [firstCloudAgentModelId, secondCloudAgentModelId],
-            general: [chatOnlyCloudModelId]
-          },
-          quotaExhaustedModelIds: []
-        }
-      }
-      throw new Error(`Unexpected IPC route: ${route}`)
-    })
-    dataApiMocks.get.mockImplementation(async (path: string) => {
-      if (path === '/agents') {
-        return {
-          items: [
-            { id: 'assistant-agent', model: null, configuration: { builtin_role: 'assistant' } },
-            { id: 'support-agent', model: null, configuration: { builtin_role: 'support' } }
-          ],
-          total: 2
-        }
-      }
-      throw new Error(`Unexpected path: ${path}`)
-    })
-    render(<OnboardingPage enableCherryAccountLogin />)
-
-    await waitFor(() => expect(cloudMocks.statusListener).toBeDefined())
-    act(() => cloudMocks.statusListener?.({ phase: 'signed-in', accountId: 'account-1', displayName: 'Alice' }))
-
-    await waitFor(() => {
-      expect(dataApiMocks.patch).toHaveBeenCalledWith('/agents/assistant-agent', {
-        body: { model: firstCloudAgentModelId }
-      })
-      expect(dataApiMocks.patch).toHaveBeenCalledWith('/agents/support-agent', {
-        body: { model: firstCloudAgentModelId }
-      })
-      expect(MockUsePreferenceUtils.getPreferenceValue('app.onboarding.provider_setup.status')).toBe('skipped')
-    })
-    expect(dataApiMocks.patch).not.toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ body: { model: secondCloudAgentModelId } })
-    )
-  })
-
-  it('opens provider setup after the warning even when an ordinary chat model is available', async () => {
-    const user = userEvent.setup()
-    cloudMocks.appEdition = 'cn'
-    render(<OnboardingPage enableCherryAccountLogin />)
-
-    await waitFor(() => expect(cloudMocks.statusListener).toBeDefined())
-    act(() => cloudMocks.statusListener?.({ phase: 'signed-in', accountId: 'account-1', displayName: 'Alice' }))
-
-    expect(await screen.findByText('onboarding.cloud.no_available_models')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'common.confirm' }))
-
-    expect(await screen.findByTestId('provider-settings')).toBeInTheDocument()
-    expect(MockUsePreferenceUtils.getPreferenceValue('app.onboarding.provider_setup.status')).toBe('pending')
-  })
-
   it('skips onboarding without privacy acceptance and disables data collection', async () => {
     MockUsePreferenceUtils.setPreferenceValue('app.privacy.policy_version', '')
     render(<OnboardingPage />)
@@ -896,16 +756,16 @@ describe('OnboardingPage', () => {
   })
 
   it('syncs CherryIN models before moving a fresh install to model selection', async () => {
-    enabledProvidersMock.splice(0, enabledProvidersMock.length, { id: 'cherryai', isEnabled: true })
+    enabledProvidersMock.splice(0, enabledProvidersMock.length, { id: 'openai', isEnabled: true })
     enabledModelsMock.splice(0, enabledModelsMock.length, {
-      id: 'cherryai::qwen',
-      providerId: 'cherryai',
+      id: 'openai::gpt-4o-mini',
+      providerId: 'openai',
       isEnabled: true,
       capabilities: []
     })
-    selectedModelsMock.defaultModel = { id: 'cherryai::qwen', providerId: CHERRYAI_PROVIDER_ID, capabilities: [] }
-    selectedModelsMock.quickModel = { id: 'cherryai::qwen', providerId: CHERRYAI_PROVIDER_ID, capabilities: [] }
-    selectedModelsMock.translateModel = { id: 'cherryai::qwen', providerId: CHERRYAI_PROVIDER_ID, capabilities: [] }
+    selectedModelsMock.defaultModel = { id: 'openai::gpt-4o-mini', providerId: 'openai', capabilities: [] }
+    selectedModelsMock.quickModel = { id: 'openai::gpt-4o-mini', providerId: 'openai', capabilities: [] }
+    selectedModelsMock.translateModel = { id: 'openai::gpt-4o-mini', providerId: 'openai', capabilities: [] }
     oauthWithCherryInMock.mockImplementation(async (setKey: (keys: string) => Promise<void>) => {
       await setKey('sk-one, sk-two')
       return 'sk-one, sk-two'

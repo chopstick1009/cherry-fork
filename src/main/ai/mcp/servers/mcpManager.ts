@@ -58,8 +58,8 @@ const InstallMcpServerInputSchema = z
  * which the session runtime subscribes to and reconciles live connections against, so the new server's
  * tools surface on the next re-list without a restart.
  *
- * Mirror of `createSkillsServer`: one tool call in the main process instead of a correct multi-step shell
- * or SQL sequence, and field validation reuses the shared `CreateMcpServerSchema` so the data-layer
+ * One tool call in the main process instead of a correct multi-step shell or SQL sequence, and field
+ * validation reuses the shared `CreateMcpServerSchema` so the data-layer
  * guarantees (name required, unknown fields rejected) are the same here as in the renderer.
  *
  * Security posture: a stdio `command` executes an arbitrary local process with the given `env`, so

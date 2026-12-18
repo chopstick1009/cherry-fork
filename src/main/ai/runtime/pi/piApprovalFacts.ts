@@ -83,7 +83,6 @@ export async function readPiApprovalFacts(
         permissionMode: mode,
         builtinRole: ctx.builtinRole,
         mountedServers: new Set(),
-        pluginDirectories: new Map(),
         cwd: ctx.workspacePath,
         agentDataPath: ctx.agentDataPath,
         interaction,

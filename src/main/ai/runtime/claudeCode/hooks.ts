@@ -29,7 +29,6 @@ import { rtkRewrite } from '@main/utils/rtk'
 import { BASH_NO_PROGRESS_HARD_THRESHOLD, BASH_NO_PROGRESS_THRESHOLD, BASH_RUN_BREAK_TOOLS } from './bashNoProgress'
 import { CLAUDE_TOOL_GUARD_RULES } from './guardRules'
 import { createClaudeCodeIdentityHooks } from './identityHooks'
-import { checkSkillRuntimeDependencies, SKILL_TOOL_NAME } from './skillDependencies'
 import type { ClaudeCodeSettings } from './types'
 
 const logger = loggerService.withContext('ClaudeCodeHooks')
@@ -65,8 +64,6 @@ export interface ClaudeCodeHookContext {
   builtinRole: string | undefined
   /** Cherry-owned MCP servers mounted for this session. */
   mountedServers: ReadonlySet<string>
-  /** Loaded plugin directories by manifest name; indexed once per session. */
-  pluginDirectories: ReadonlyMap<string, string>
   supportsImages: boolean
 }
 
@@ -92,7 +89,6 @@ export function buildClaudeCodeHooks(ctx: ClaudeCodeHookContext): ClaudeCodeSett
       permissionMode: snapshot?.getPermissionMode(),
       builtinRole: ctx.builtinRole,
       mountedServers: ctx.mountedServers,
-      pluginDirectories: ctx.pluginDirectories,
       cwd,
       agentDataPath,
       signal: options?.signal,
@@ -137,21 +133,6 @@ export function buildClaudeCodeHooks(ctx: ClaudeCodeHookContext): ClaudeCodeSett
         permissionDecisionReason: decision.reason
       }
     }
-  }
-
-  // Advisory half of the skill dependency check (the blocking half is a guard rule): an unresolved
-  // dependency that cannot be *proven* absent is surfaced to the model so it reports the failure
-  // instead of substituting unrelated output.
-  const skillDependencyAdvisoryHook: HookCallback = async (input): Promise<HookJSONOutput> => {
-    if (!input || input.hook_event_name !== 'PreToolUse') return {}
-    if (input.tool_name !== SKILL_TOOL_NAME) return {}
-    const skillName = (input.tool_input as Record<string, unknown> | undefined)?.skill
-    if (typeof skillName !== 'string' || !skillName) return {}
-
-    const { warning } = await checkSkillRuntimeDependencies(skillName, cwd, ctx.pluginDirectories)
-    if (!warning) return {}
-    logger.debug('Skill declares unresolved runtime dependencies', { sessionId, skillName, warning })
-    return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning } }
   }
 
   const rtkRewriteHook: HookCallback = async (input): Promise<HookJSONOutput> => {
@@ -262,7 +243,7 @@ export function buildClaudeCodeHooks(ctx: ClaudeCodeHookContext): ClaudeCodeSett
 
   return {
     ...createClaudeCodeIdentityHooks(agentDataPath),
-    PreToolUse: [{ hooks: [toolGuardHook, skillDependencyAdvisoryHook, rtkRewriteHook] }],
+    PreToolUse: [{ hooks: [toolGuardHook, rtkRewriteHook] }],
     PostToolUse: [{ hooks: [postToolTimingHook, bashOutcomeHook] }],
     PostToolUseFailure: [{ hooks: [postToolTimingHook, bashOutcomeHook] }],
     PostToolBatch: [{ hooks: [bashRewriteCleanupHook] }],

@@ -223,18 +223,6 @@ describe('the guest bridge', () => {
     expect(sent[1]).toMatchObject({ url: 'ok' })
     expect(sent[2]).toMatchObject({ messages: [{ role: 'user', content: 'ok' }] })
   })
-
-  it('truncates a notification instead of refusing it', async () => {
-    // The one exception (§6.5): a long title is clipped, never a rejected call.
-    await cherry.notification.show({
-      title: 't'.repeat(MINI_APP_GUEST_LIMITS.notificationTitleChars + 10),
-      body: 'b'.repeat(MINI_APP_GUEST_LIMITS.notificationBodyChars + 10)
-    })
-
-    const [, payload] = invoke.mock.calls[0] as [string, { params: { title: string; body: string } }]
-    expect(payload.params.title).toHaveLength(MINI_APP_GUEST_LIMITS.notificationTitleChars)
-    expect(payload.params.body).toHaveLength(MINI_APP_GUEST_LIMITS.notificationBodyChars)
-  })
 })
 
 describe('null arguments', () => {
@@ -246,7 +234,6 @@ describe('null arguments', () => {
     ['ai.getCapabilities', () => cherry.ai.getCapabilities(null)],
     ['network.fetch', () => cherry.network.fetch(null)],
     ['clipboard.write', () => cherry.clipboard.write(null)],
-    ['notification.show', () => cherry.notification.show(null)],
     ['ai.chat', () => cherry.ai.chat(null, {})],
     ['ai.chat options', () => cherry.ai.chat({ messages: [] }, null)],
     ['file.export options', () => cherry.file.export('export.txt', null)]
