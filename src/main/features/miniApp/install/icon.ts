@@ -2,7 +2,7 @@
  * Packaged icon -> the existing mini app logo slot.
  *
  * Reusing the logo pipeline (`setInstalledMiniAppLogo`) means the bytes go through `transcodeToEntityWebp`
- * (128x128 WebP, decompression-bomb guarded) into `mini_app_logo_file_ref`, so
+ * (256x256 WebP, decompression-bomb guarded) into `mini_app_logo_file_ref`, so
  * the launcher and tab icons need no change and uninstall reclaims the file
  * through the normal ref-count GC.
  */

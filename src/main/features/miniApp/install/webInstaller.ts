@@ -946,7 +946,7 @@ async function previewIcon(manifest: MiniAppDistributionManifest, origins: reado
     const bytes = await assertSupportedIconBytes(
       await fetchIcon(manifest.package.iconUrl, { sha256: manifest.icon.sha256, origins })
     )
-    // The SAME pipeline the file preview uses (128x128 webp, bomb-guarded).
+    // The SAME pipeline the file preview uses (256x256 webp, bomb-guarded).
     return `data:image/webp;base64,${(await transcodeToEntityWebp(bytes)).toString('base64')}`
   } catch (error) {
     logger.warn('Mini app icon unavailable for the consent card', { id: manifest.id, error })

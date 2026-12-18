@@ -1,7 +1,10 @@
 import { fileTypeFromBuffer } from 'file-type'
 
-/** Target square dimension for normalized entity images (avatar / logo). */
-const ENTITY_IMAGE_DIMENSION = 128
+/**
+ * Target square dimension for normalized entity images (avatar / logo). 256 covers
+ * the 96px conversation greeting's 192 device pixels at 2× display scale.
+ */
+const ENTITY_IMAGE_DIMENSION = 256
 /** Decode-work bound: a small file can still declare huge dimensions (bomb). */
 const MAX_ENTITY_INPUT_PIXELS = 100_000_000
 /** Longest edge for model-bound images. Every vision provider downscales below this on its own
@@ -10,7 +13,7 @@ const MAX_ENTITY_INPUT_PIXELS = 100_000_000
 const MODEL_IMAGE_MAX_EDGE = 2000
 
 /**
- * Normalize arbitrary image bytes to a 128×128 cover-cropped WebP buffer — the
+ * Normalize arbitrary image bytes to a 256×256 cover-cropped WebP buffer — the
  * canonical on-disk form for entity images (user avatar, provider / mini-app
  * logo). Shared by the live set-image IpcApi commands and the v1→v2 migration so
  * both paths produce an identical format. Throws on undecodable input (caller
@@ -19,7 +22,7 @@ const MODEL_IMAGE_MAX_EDGE = 2000
 export async function transcodeToEntityWebp(bytes: Uint8Array): Promise<Buffer> {
   // Delayed loading: a static import would map sharp's multi-MB libvips native library at boot.
   const sharp = (await import('sharp')).default
-  // Only the first frame of an animated GIF is used — fine for a 128² entity image.
+  // Only the first frame of an animated GIF is used — fine for a square entity image.
   // `failOn: 'none'` keeps slightly-malformed user images (truncated chunk, bad CRC) decodable;
   // sharp's default rejects them on a libvips warning, which varies by platform.
   return sharp(bytes, { limitInputPixels: MAX_ENTITY_INPUT_PIXELS, failOn: 'none' })

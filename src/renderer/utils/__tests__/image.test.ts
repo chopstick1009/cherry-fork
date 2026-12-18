@@ -177,6 +177,31 @@ describe('utils/image', () => {
 
       await expect(prepareEntityImageBytes(file)).rejects.toThrow('message.error.image_process_failed')
     })
+
+    it('downscales to 256px so the 96px greeting avatar stays sharp at 2× scale', async () => {
+      const createElement = document.createElement.bind(document)
+      let outputCanvas: Canvas | undefined
+      vi.spyOn(document, 'createElement').mockImplementation(((tagName: string, options?: ElementCreationOptions) => {
+        if (tagName !== 'canvas') return createElement(tagName, options)
+        outputCanvas = createCanvas(1, 1)
+        Object.assign(outputCanvas, {
+          toBlob: (callback: BlobCallback, type?: string) => {
+            const blob = new Blob(['webp'], { type })
+            Object.defineProperty(blob, 'arrayBuffer', { value: async () => new ArrayBuffer(0) })
+            callback(blob)
+          }
+        })
+        return outputCanvas as unknown as HTMLCanvasElement
+      }) as typeof document.createElement)
+
+      const source = createCanvas(512, 512)
+      Object.assign(source, { close: vi.fn() })
+      vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue(source))
+
+      await prepareEntityImageBytes(new File(['x'], 'avatar.png', { type: 'image/png' }))
+
+      expect([outputCanvas?.width, outputCanvas?.height]).toEqual([256, 256])
+    })
   })
 
   describe('captureElement', () => {

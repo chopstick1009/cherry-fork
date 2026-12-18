@@ -11,7 +11,7 @@ import { LogoKeySchema } from '@shared/data/api/schemas/logoKey'
  */
 
 /**
- * Max image bytes accepted over IPC. The renderer normalizes uploads to a 128×128
+ * Max image bytes accepted over IPC. The renderer normalizes uploads to a 256×256
  * WebP (tens of KB) before sending, so this is a tight defense-in-depth bound on the
  * already-processed payload, not the original file size.
  */

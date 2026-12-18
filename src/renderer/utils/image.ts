@@ -254,8 +254,8 @@ export const convertToBase64 = (file: File): Promise<string | ArrayBuffer | null
   })
 }
 
-/** Target square dimension for a normalized entity image (mirrors main-side sharp). */
-const ENTITY_IMAGE_DIMENSION = 128
+/** Target square dimension for a normalized entity image (mirrors main-side sharp; covers 96px @ 2×). */
+const ENTITY_IMAGE_DIMENSION = 256
 /** Max original entity-image upload accepted in the renderer (avatar / logo). */
 export const MAX_ENTITY_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024
 
@@ -267,9 +267,9 @@ export function checkEntityImageSize(file: File): string | null {
 }
 
 /**
- * Normalize an entity image (avatar / logo) to a 128×128 cover-cropped WebP in the
+ * Normalize an entity image (avatar / logo) to a 256×256 cover-cropped WebP in the
  * renderer via the native canvas — the same shape main-side sharp produces (short
- * edge scaled to 128, centered square crop), so the two paths agree. Output is a few
+ * edge scaled to 256, centered square crop), so the two paths agree. Output is a few
  * KB, so this (not the raw upload) is what crosses IPC. Throws on any decode/encode
  * failure — the caller surfaces it so the user can retry; the raw bytes are never
  * sent to main, which could not decode them either.
@@ -278,7 +278,7 @@ export async function prepareEntityImageBytes(file: File): Promise<Uint8Array<Ar
   try {
     const bitmap = await createImageBitmap(file)
     try {
-      // Cover crop: sample the largest centered square, scale it to 128×128.
+      // Cover crop: sample the largest centered square, scale it to 256×256.
       const side = Math.min(bitmap.width, bitmap.height)
       const sx = (bitmap.width - side) / 2
       const sy = (bitmap.height - side) / 2

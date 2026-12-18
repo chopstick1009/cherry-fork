@@ -33,6 +33,16 @@ describe('transcodeToEntityWebp', () => {
     expect(meta.format).toBe('webp')
   })
 
+  it('keeps a 256px cover crop so the 96px greeting avatar stays sharp at 2× scale', async () => {
+    const source = await sharp({ create: { width: 512, height: 300, channels: 3, background: '#ff0000' } })
+      .png()
+      .toBuffer()
+
+    const out = await transcodeToEntityWebp(new Uint8Array(source))
+    const meta = await sharp(out).metadata()
+    expect([meta.width, meta.height]).toEqual([256, 256])
+  })
+
   it('throws on undecodable input', async () => {
     await expect(transcodeToEntityWebp(new Uint8Array([1, 2, 3]))).rejects.toThrow()
   })

@@ -261,7 +261,7 @@ export async function previewMiniAppArchive(zipPath: string): Promise<MiniAppArc
   const zip = new StreamZip.async({ file: zipPath })
   try {
     const { prefix, manifest } = await scanArchive(zip)
-    // The SAME pipeline the install uses (`transcodeToEntityWebp`, 128x128, bomb-guarded):
+    // The SAME pipeline the install uses (`transcodeToEntityWebp`, 256x256, bomb-guarded):
     // the `image/webp` label is then true, and the data URL is bounded whatever came in.
     const iconDataUrl = manifest.icon
       ? `data:image/webp;base64,${(
