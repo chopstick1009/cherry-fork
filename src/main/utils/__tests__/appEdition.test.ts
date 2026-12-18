@@ -7,7 +7,7 @@ import { parse } from 'yaml'
 
 import { APP_EDITIONS } from '@shared/types/appEdition'
 
-import createChinaEditionConfig from '../../../../electron-builder.cn.config.cjs'
+import createChinaEditionConfig from '../../../../config/build/electron-builder.cn.config.cjs'
 
 const { readFileSyncMock } = vi.hoisted(() => ({
   readFileSyncMock: vi.fn()
@@ -84,7 +84,9 @@ describe('getAppEdition', () => {
   it('keeps runtime application IDs aligned with both packaging configurations', async () => {
     const actualFs = await vi.importActual<typeof NodeFs>('node:fs')
     const projectRoot = path.resolve(import.meta.dirname, '../../../..')
-    const globalConfig = parse(actualFs.readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf8')) as {
+    const globalConfig = parse(
+      actualFs.readFileSync(path.join(projectRoot, 'config/build/electron-builder.yml'), 'utf8')
+    ) as {
       appId: string
     }
     const chinaConfig = await createChinaEditionConfig({

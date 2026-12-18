@@ -11,7 +11,9 @@ const projectRoot = path.resolve(import.meta.dirname, '../..')
 const require = createRequire(import.meta.url)
 const builderRequire = createRequire(require.resolve('electron-builder'))
 const { FileMatcher } = builderRequire('app-builder-lib/out/fileMatcher')
-const config = parse(readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf8')) as { files: string[] }
+const config = parse(readFileSync(path.join(projectRoot, 'config/build/electron-builder.yml'), 'utf8')) as {
+  files: string[]
+}
 const fileStat = statSync(path.join(projectRoot, 'package.json'))
 
 function includesFile(filename: string, patterns = config.files): boolean {

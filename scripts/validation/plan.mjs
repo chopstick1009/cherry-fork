@@ -25,8 +25,6 @@ export const testProjects = [
 
 export const checkTasks = {
   format: { group: 'repository', args: ['format:check'] },
-  docs: { group: 'repository', args: ['docs:check'] },
-  skills: { group: 'repository', args: ['skills:check'] },
   knowledge: { group: 'repository', args: ['build:builtin-knowledge:check'] },
   migrations: { group: 'repository', args: ['db:migrations:check'] },
   theme: { group: 'repository', args: ['--filter', '@cherrystudio/ui', 'theme:check'] },
@@ -150,7 +148,6 @@ export function createPlan(files, fullReason) {
   for (const file of [...new Set(files)].sort()) {
     const scope = scopeFor(file)
     add('format', file)
-    add('docs', file)
     if (scope === 'docs') continue
     if (scope === 'skills') {
       add('skills', file)

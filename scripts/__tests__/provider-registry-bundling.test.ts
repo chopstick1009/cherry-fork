@@ -13,7 +13,7 @@ import * as path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { isMainExternalModule } from '../../electron.vite.config'
+import { isMainExternalModule } from '../../config/build/electron.vite.config'
 
 const root = path.resolve(__dirname, '..', '..')
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))

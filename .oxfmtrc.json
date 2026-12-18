@@ -33,7 +33,11 @@
     "src/shared/data/bootConfig/bootConfigSchemas.ts",
     "src/shared/data/preference/preferenceSchemas.ts",
     "src/shared/utils/codeLanguages.ts",
-    "src/shared/utils/systemProviderId.ts"
+    "src/shared/utils/systemProviderId.ts",
+    ".context/**",
+    ".codex/**",
+    ".tanstack/**",
+    ".tsbuildinfo/**"
   ],
   "jsxSingleQuote": false,
   "printWidth": 120,

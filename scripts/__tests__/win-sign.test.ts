@@ -56,7 +56,7 @@ afterEach(() => {
 afterAll(() => execSync.mockRestore())
 
 describe('Windows signing format policy', () => {
-  it.each(['electron-builder.yml', 'electron-builder.cn.config.cjs'])(
+  it.each(['config/build/electron-builder.yml', 'config/build/electron-builder.cn.config.cjs'])(
     'signs each Windows binary once with the effective %s configuration',
     async (configFile) => {
       const projectDir = path.resolve(import.meta.dirname, '../..')

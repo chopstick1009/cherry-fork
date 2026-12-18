@@ -50,16 +50,16 @@ describe('native differential downloads', () => {
       await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
       const address = server.address()
       if (!address || typeof address === 'string') throw new Error('Missing test server address')
-      const config = parse(await readFile(path.join(projectRoot, 'electron-builder.yml'), 'utf8'))
+      const config = parse(await readFile(path.join(projectRoot, 'config/build/electron-builder.yml'), 'utf8'))
       const feed =
         edition === 'cn'
           ? (
-              await require('../../electron-builder.cn.config.cjs')({
+              await require('../../config/build/electron-builder.cn.config.cjs')({
                 packageMetadata: { value: { version: '2.2.0-rc.1' } }
               })
             ).publish
           : edition === 'development'
-            ? parse(await readFile(path.join(projectRoot, 'dev-app-update.yml'), 'utf8'))
+            ? parse(await readFile(path.join(projectRoot, 'config/build/dev-app-update.yml'), 'utf8'))
             : config.publish
       const oldFile = path.join(directory, 'old.exe')
       const newFile = path.join(directory, 'new.exe')

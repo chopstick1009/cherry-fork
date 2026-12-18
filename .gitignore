@@ -11,9 +11,6 @@ lerna-debug.log*
 .yarn-cache
 
 # Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-!.vscode/settings.json
 .idea
 .DS_Store
 *.suo
@@ -56,17 +53,12 @@ local
 .aider*
 .cursorrules
 .cursor/*
-.claude/*
-!.claude/skills/
-!.claude/skills/**
 .gemini/*
 .qwen/*
 .trae/*
 .claude-code-router/*
 .codebuddy/*
 .antigravitycli/*
-.zed/*
-!.zed/settings.json.example
 CLAUDE.local.md
 AGENTS.override.md
 

@@ -3,10 +3,10 @@
   "files": [],
   "references": [
     {
-      "path": "./tsconfig.node.json"
+      "path": "./config/typescript/tsconfig.node.json"
     },
     {
-      "path": "./tsconfig.web.json"
+      "path": "./config/typescript/tsconfig.web.json"
     }
   ],
   "compilerOptions": {

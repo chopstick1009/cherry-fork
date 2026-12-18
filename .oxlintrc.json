@@ -21,7 +21,10 @@
     "packages/**/dist",
     "native/system-speech/dist",
     "eslint.config.mjs",
-    "scripts/data-classify/**"
+    "scripts/data-classify/**",
+    ".context/**",
+    ".codex/**",
+    ".tanstack/**"
   ],
   "options": {
     "typeAware": true

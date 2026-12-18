@@ -6,7 +6,7 @@ import { parse } from 'yaml'
 
 import type { ProviderEdition } from '@cherrystudio/provider-registry'
 
-import createChinaEditionConfig from '../../electron-builder.cn.config.cjs'
+import createChinaEditionConfig from '../../config/build/electron-builder.cn.config.cjs'
 import { APP_EDITIONS, type AppEdition } from '../../src/shared/types/appEdition'
 import {
   CHINA_EDITION,
@@ -33,7 +33,8 @@ describe('edition packaging', () => {
   it('injects the selected edition into the renderer build', async () => {
     vi.stubEnv('CHERRY_EDITION', CHINA_EDITION)
     vi.resetModules()
-    const { default: electronViteConfig, resolveRendererEdition } = await import('../../electron.vite.config')
+    const { default: electronViteConfig, resolveRendererEdition } =
+      await import('../../config/build/electron.vite.config')
     const rendererDefine = (
       electronViteConfig as {
         renderer: { define: Record<string, string> }
@@ -70,13 +71,13 @@ describe('edition packaging', () => {
     const script = packageMetadata.scripts[`build:${platform}:${arch}:cn`]
 
     expect(script).toContain('pnpm run build:cn')
-    expect(script).toContain('--config electron-builder.cn.config.cjs')
+    expect(script).toContain('--config config/build/electron-builder.cn.config.cjs')
     expect(script).toContain(`--${platform}`)
     expect(script).toContain(`--${arch}`)
   })
 
   it('keeps the existing global product and update identity', () => {
-    const config = parse(readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf8'))
+    const config = parse(readFileSync(path.join(projectRoot, 'config/build/electron-builder.yml'), 'utf8'))
 
     expect({
       appId: config.appId,
@@ -103,7 +104,7 @@ describe('edition packaging', () => {
     })
 
     expect(config).toEqual({
-      extends: './electron-builder.yml',
+      extends: './config/build/electron-builder.yml',
       appId: 'com.cherryai.cherrystudio.cn',
       extraMetadata: {
         cherryEdition: CHINA_EDITION

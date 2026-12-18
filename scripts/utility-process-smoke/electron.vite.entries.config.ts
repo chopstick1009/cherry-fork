@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-import { mainExternalModules } from '../../electron.vite.config'
+import { mainExternalModules } from '../../config/build/electron.vite.config'
 import { hermeticEntryGuardPlugin } from '../utilityProcessEntryGuard'
 import { smokeAppDir } from './appDir'
 

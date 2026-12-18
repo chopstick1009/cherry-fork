@@ -8,7 +8,7 @@ import { JSDOM } from 'jsdom'
 import { build } from 'vite'
 import { expect, it } from 'vitest'
 
-import config from '../../electron.vite.config'
+import config from '../../config/build/electron.vite.config'
 import { WEBVIEW_ANNOTATION_BRIDGE_CHANNEL } from '../../src/shared/types/webviewAnnotation'
 
 it('starts the built website annotation bridge with only sandbox-permitted modules', async () => {

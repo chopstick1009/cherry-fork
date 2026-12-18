@@ -15,7 +15,7 @@ const helperEntitlements = path.join(projectRoot, 'build', 'entitlements.system-
 
 describe('macOS signing policy', () => {
   it('allows microphone capture in hardened Electron processes', () => {
-    const builder = parse(readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf8'))
+    const builder = parse(readFileSync(path.join(projectRoot, 'config/build/electron-builder.yml'), 'utf8'))
     const entitlements = readFileSync(path.join(projectRoot, builder.mac.entitlementsInherit), 'utf8')
 
     expect(entitlements).toMatch(/<key>com\.apple\.security\.device\.audio-input<\/key>\s*<true\s*\/>/)
@@ -24,7 +24,7 @@ describe('macOS signing policy', () => {
   })
 
   it('declares macOS privacy access required by local MCP servers', () => {
-    const builder = parse(readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf8'))
+    const builder = parse(readFileSync(path.join(projectRoot, 'config/build/electron-builder.yml'), 'utf8'))
     const mainEntitlements = readFileSync(
       path.join(projectRoot, builder.mac.entitlements ?? 'build/entitlements.mac.plist'),
       'utf8'
@@ -50,7 +50,7 @@ describe('macOS signing policy', () => {
   })
 
   it('packages the native helper as code in Contents/Helpers', () => {
-    const builder = parse(readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf8'))
+    const builder = parse(readFileSync(path.join(projectRoot, 'config/build/electron-builder.yml'), 'utf8'))
 
     expect(builder.mac.extraFiles).toContainEqual({
       from: 'native/system-speech/dist/native/darwin-${arch}/cherry-system-speech',
@@ -112,7 +112,7 @@ describe('macOS signing policy', () => {
   })
 
   it('wires the custom signer without weakening the inherited Electron policy', () => {
-    const builder = parse(readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf8')) as {
+    const builder = parse(readFileSync(path.join(projectRoot, 'config/build/electron-builder.yml'), 'utf8')) as {
       mac: { entitlementsInherit?: string; sign?: string; signIgnore?: string | string[] }
     }
     const manifest = JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf8')) as {

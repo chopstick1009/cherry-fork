@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+
 import type { ProgressInfo, UpdateInfo } from 'builder-util-runtime'
 import { CancellationError, CancellationToken, HttpError } from 'builder-util-runtime'
 import { app, net } from 'electron'
@@ -149,6 +151,9 @@ export class AppUpdaterService extends BaseService {
     // Packaged builds use app-update.yml generated from electron-builder.yml;
     // development uses the repository's dev-app-update.yml.
     autoUpdater.forceDevUpdateConfig = !app.isPackaged
+    if (!app.isPackaged) {
+      autoUpdater.updateConfigPath = join(application.getPath('app.root'), 'config/build/dev-app-update.yml')
+    }
     autoUpdater.autoDownload = application.get('PreferenceService').get('app.dist.auto_update.enabled')
     // Never auto-install on quit - user must explicitly click "Install Now"
     // Auto-install on quit can cause issues: unexpected updates on restart,
@@ -312,6 +317,9 @@ export class AppUpdaterService extends BaseService {
     const updater = new ReleaseNotesUpdater()
     updater.logger = logger as Logger
     updater.forceDevUpdateConfig = !app.isPackaged
+    if (!app.isPackaged) {
+      updater.updateConfigPath = join(application.getPath('app.root'), 'config/build/dev-app-update.yml')
+    }
     updater.autoDownload = false
     updater.autoInstallOnAppQuit = false
     updater.requestHeaders = updateHeaders
@@ -330,6 +338,9 @@ export class AppUpdaterService extends BaseService {
       const updater = new ReleaseNotesUpdater()
       updater.logger = logger as Logger
       updater.forceDevUpdateConfig = !app.isPackaged
+      if (!app.isPackaged) {
+        updater.updateConfigPath = join(application.getPath('app.root'), 'config/build/dev-app-update.yml')
+      }
       updater.autoDownload = false
       updater.autoInstallOnAppQuit = false
       updater.requestHeaders = updateHeaders

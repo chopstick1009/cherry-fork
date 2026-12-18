@@ -25,7 +25,7 @@ const foreignPlatform = hostPlatform === 'darwin' ? 'win32' : 'darwin'
 
 describe('prepareSystemSpeechHelper', () => {
   it('does not compile or package a Windows voice helper', () => {
-    const config = parse(readFileSync('electron-builder.yml', 'utf8'))
+    const config = parse(readFileSync('config/build/electron-builder.yml', 'utf8'))
     const context = { arch: Arch.x64, packager: { platform: { name: 'windows' }, config } }
     const build = vi.fn()
     prepareSystemSpeechHelper(context, build)

@@ -45,8 +45,8 @@ function validatePreparedRelease({ cwd, includeGeneratedManifest = false, target
 
   const stableRelease = semverPrerelease(targetVersion) === null
   const expectedPaths = stableRelease
-    ? ['electron-builder.yml', 'package.json', 'resources/cherry-studio/release-history.json']
-    : ['electron-builder.yml', 'package.json']
+    ? ['config/build/electron-builder.yml', 'package.json', 'resources/cherry-studio/release-history.json']
+    : ['config/build/electron-builder.yml', 'package.json']
   if (includeGeneratedManifest) {
     expectedPaths.push('resources/builtin-agents/cherry-assistant/product-manifest.json')
     expectedPaths.sort()
@@ -70,8 +70,8 @@ function validatePreparedRelease({ cwd, includeGeneratedManifest = false, target
   const packageWithoutVersion = { ...preparedPackage, version: basePackage.version }
   assert.deepStrictEqual(packageWithoutVersion, basePackage, 'package.json may change only the version field')
 
-  const baseBuilder = parseYaml(readBaseFile(cwd, 'electron-builder.yml'))
-  const preparedBuilder = parseYaml(fs.readFileSync(path.join(cwd, 'electron-builder.yml'), 'utf8'))
+  const baseBuilder = parseYaml(readBaseFile(cwd, 'config/build/electron-builder.yml'))
+  const preparedBuilder = parseYaml(fs.readFileSync(path.join(cwd, 'config/build/electron-builder.yml'), 'utf8'))
   const baseReleaseNotes = baseBuilder?.releaseInfo?.releaseNotes
   const preparedReleaseNotes = preparedBuilder?.releaseInfo?.releaseNotes
   if (typeof baseReleaseNotes !== 'string' || typeof preparedReleaseNotes !== 'string') {

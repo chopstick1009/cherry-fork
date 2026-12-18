@@ -11,7 +11,7 @@ describe('selection-hook packaging', () => {
   // cross-compiled rebuild and keep the per-arch prebuilds — the reverse shipped an x86-64
   // .node inside the arm64 packages, where it can never load (#20530).
   it('ships the per-arch prebuilds instead of the cross-compiled rebuild', () => {
-    const config = parse(readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf8')) as {
+    const config = parse(readFileSync(path.join(projectRoot, 'config/build/electron-builder.yml'), 'utf8')) as {
       files?: string[]
     }
 

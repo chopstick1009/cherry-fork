@@ -58,7 +58,7 @@ it('merges phase blobs without losing platform identity, failures, or attachment
     const merged = run([
       'merge-reports',
       '--config',
-      resolve('playwright.regression.config.ts'),
+      resolve('config/test/playwright.regression.config.ts'),
       '--reporter',
       'html,json',
       blobs

@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.web.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": false,
+    "types": ["node"]
+  },
+  "include": [
+    "../../tests/e2e/**/*.ts",
+    "../../scripts/e2e/ondemand/*.ts",
+    "../../config/test/playwright.config.ts",
+    "../../config/test/playwright.regression.config.ts",
+    "../../src/preload/*.d.ts"
+  ]
+}
