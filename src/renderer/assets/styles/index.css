@@ -261,7 +261,7 @@
     padding: 16px 0;
   }
 
-  .chat-annotation-entry > button {
+  .chat-annotation-entry-select {
     display: block;
     cursor: pointer;
   }

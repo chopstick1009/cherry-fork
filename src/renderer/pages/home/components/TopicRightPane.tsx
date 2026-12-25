@@ -1,5 +1,5 @@
 import dayjs from 'dayjs'
-import { Activity, Globe, MessagesSquare, Notebook, Send } from 'lucide-react'
+import { Activity, Globe, MessagesSquare, Notebook, Send, Trash2 } from 'lucide-react'
 import type { PropsWithChildren } from 'react'
 import {
   createContext,
@@ -35,11 +35,12 @@ import {
 } from '@renderer/components/chat/panes/Shell'
 import type { ResourceListRevealRequest } from '@renderer/components/chat/resourceList/base'
 import { SessionBrowserView } from '@renderer/components/SessionBrowserView'
-import { useQuery } from '@renderer/data/hooks/useDataApi'
+import { useMutation, useQuery } from '@renderer/data/hooks/useDataApi'
 import { usePreference } from '@renderer/data/hooks/usePreference'
 import { useIpcOn } from '@renderer/ipc'
 import { topicBrowserRuntimeService as browserRuntime } from '@renderer/services/AgentBrowserRuntimeService'
 import { EVENT_NAMES, EventEmitter } from '@renderer/services/EventService'
+import { toast } from '@renderer/services/toast'
 import type { Annotation } from '@shared/data/types/annotation'
 import { WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
 
@@ -180,6 +181,9 @@ function TopicAnnotationRightPanel({ scope }: RightPanelComponentProps<TopicRigh
     enabled: !!scope.topicId,
     params: { topicId: scope.topicId ?? '' }
   })
+  const { trigger: deleteAnnotation, isLoading: isDeleting } = useMutation('DELETE', '/annotations/:id', {
+    refresh: () => (scope.topicId ? [`/topics/${scope.topicId}/annotations`] : [])
+  })
   const annotations = useMemo(() => (Array.isArray(data) ? data : []), [data])
   const latestFollowups = getLatestAssistantFollowups(annotations, state?.latestAssistantMessageId ?? null)
   const sortedAnnotations = useMemo(
@@ -187,6 +191,17 @@ function TopicAnnotationRightPanel({ scope }: RightPanelComponentProps<TopicRigh
     [annotations]
   )
   const importLabel = t('webview.annotation.import_followups', { count: latestFollowups.length })
+  const handleDelete = useCallback(
+    async (annotationId: string) => {
+      try {
+        await deleteAnnotation({ params: { id: annotationId } })
+        if (state?.selectedId === annotationId) state.select(null)
+      } catch {
+        toast.error(t('common.delete_failed'))
+      }
+    },
+    [deleteAnnotation, state, t]
+  )
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -219,6 +234,8 @@ function TopicAnnotationRightPanel({ scope }: RightPanelComponentProps<TopicRigh
               <AnnotationEntry
                 key={annotation.id}
                 annotation={annotation}
+                isDeleting={isDeleting}
+                onDelete={() => void handleDelete(annotation.id)}
                 selected={annotation.id === state?.selectedId}
                 onSelect={() => state?.select(annotation.id)}
               />
@@ -238,29 +255,48 @@ function TopicAnnotationRightPanel({ scope }: RightPanelComponentProps<TopicRigh
 function AnnotationEntry({
   annotation,
   selected,
+  isDeleting,
+  onDelete,
   onSelect
 }: {
   annotation: Annotation
   selected?: boolean
+  isDeleting: boolean
+  onDelete: () => void
   onSelect: () => void
 }) {
+  const { t } = useTranslation()
   return (
     <li className="chat-annotation-entry">
-      <button
-        aria-current={selected ? 'true' : undefined}
-        className="w-full min-w-0 text-left"
-        onClick={onSelect}
-        type="button">
-        <blockquote className="chat-annotation-quote">
-          <span className={`chat-annotation-excerpt chat-annotation-excerpt-${annotation.kind}`}>
-            {annotation.exact}
-          </span>
-        </blockquote>
-        {annotation.content && <span className="chat-annotation-content">{annotation.content}</span>}
-        <time className="chat-annotation-time" dateTime={annotation.updatedAt}>
-          {dayjs(annotation.updatedAt).format('YYYY/MM/DD HH:mm:ss')}
-        </time>
-      </button>
+      <div className="flex min-w-0 items-start gap-2">
+        <button
+          aria-current={selected ? 'true' : undefined}
+          className="chat-annotation-entry-select min-w-0 flex-1 text-left"
+          onClick={onSelect}
+          type="button">
+          <blockquote className="chat-annotation-quote">
+            <span className={`chat-annotation-excerpt chat-annotation-excerpt-${annotation.kind}`}>
+              {annotation.exact}
+            </span>
+          </blockquote>
+          {annotation.content && <span className="chat-annotation-content">{annotation.content}</span>}
+          <time className="chat-annotation-time" dateTime={annotation.updatedAt}>
+            {dayjs(annotation.updatedAt).format('YYYY/MM/DD HH:mm:ss')}
+          </time>
+        </button>
+        {selected && (
+          <NormalTooltip content={t('webview.annotation.delete')} side="bottom">
+            <button
+              aria-label={t('webview.annotation.delete')}
+              className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-destructive focus-visible:bg-accent focus-visible:text-destructive focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={isDeleting}
+              onClick={onDelete}
+              type="button">
+              <Trash2 aria-hidden="true" className="size-4" />
+            </button>
+          </NormalTooltip>
+        )}
+      </div>
     </li>
   )
 }

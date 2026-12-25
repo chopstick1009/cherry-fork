@@ -11,7 +11,7 @@
 | 选中文字后出现哪些按钮，什么时候可以点 | [选区工具栏](../src/renderer/components/TextSelectionToolbar.tsx)通过 `runAnnotationAction` 分派选中的操作，对应 `underline`、`thought`、`followup`。 |
 | 划线位置不对、重新打开后找不到原文、点线没反应 | [原文锚点](../src/renderer/components/chat/messages/annotations/annotationAnchor.ts)负责把选区记成消息位置，并在重绘后还原范围。[消息批注控制器](../src/renderer/components/chat/messages/annotations/MessageAnnotationsContext.tsx)用这些范围绘制高亮、判断点击命中了哪条批注。线型与颜色见[聊天样式](../src/renderer/assets/styles/index.css)中的 `::highlight(chat-annotation-underline)`。 |
 | 划线弹窗的复制和删除，想法或追问的输入框、拖动和分割条 | 三种弹窗共用[消息批注编辑器](../src/renderer/components/chat/messages/annotations/MessageAnnotationEditor.tsx)。弹窗尺寸与交互从这里查，原文区和输入区的布局见[聊天样式](../src/renderer/assets/styles/index.css)中的 `.chat-annotation-editor-body`。 |
-| 右侧笔记列表、定位原消息、导入追问 | 从[话题右侧面板](../src/renderer/pages/home/components/TopicRightPane.tsx)查列表和操作入口。[追问导入](../src/renderer/components/chat/messages/annotations/annotationFollowups.ts)构造包含完整原文和问题的 `promptText`。草稿及已发消息的短预览在[引用组件](../src/renderer/components/composer/tokenView/ComposerToken.tsx)的 `QuoteComposerToken` 中处理。 |
+| 右侧笔记列表、定位原消息、导入追问、删除批注 | 从[话题右侧面板](../src/renderer/pages/home/components/TopicRightPane.tsx)查列表和操作入口。列表项（`AnnotationEntry`）点击选中后才出现删除按钮，走 DELETE `/annotations/:id` 并刷新该话题批注列表，删除后清除选中。[追问导入](../src/renderer/components/chat/messages/annotations/annotationFollowups.ts)构造包含完整原文和问题的 `promptText`。草稿及已发消息的短预览在[引用组件](../src/renderer/components/composer/tokenView/ComposerToken.tsx)的 `QuoteComposerToken` 中处理。 |
 | 创建划线/想法/追问后右侧批注栏是否自动弹出（2026-12-18 起不再弹出） | [消息批注控制器](../src/renderer/components/chat/messages/annotations/MessageAnnotationsContext.tsx) 的 `createFromSelection` 不再 emit `OPEN_MESSAGE_ANNOTATIONS`；`handleClick` 的命中测试排除 `kind === 'underline'`（2026-12-25 起点击普通划线完全无反应），点击已有想法/追问仍 emit（带 `annotationId`），由[话题右侧面板](../src/renderer/pages/home/components/TopicRightPane.tsx) 的 `TopicAnnotationPaneOpener` 打开侧栏并定位该条。 |
 | 划线、想法或追问保存后丢失 | 从[批注 DataApi 处理器](../src/main/data/api/handlers/annotations.ts)跟到[批注数据服务](../src/main/data/services/AnnotationService.ts)，再查 [SQLite 表定义](../src/main/data/db/schemas/annotation.ts)。 |
 
@@ -198,3 +198,12 @@
 - 交付：`pnpm build:win:dev` 打包到 `.context/cherry-electron-dev/package-build-underline-click-20261225`（portable 245MB，win-unpacked 约 1.0GB）；注册脚本已把该目录 portable 与 win-unpacked 都映射到共享数据区 `D:\cherry-fork\.context\cherry-electron-dev\package\data`；桌面 `Cherry Studio Dev.lnk` 已改为指向新 `win-unpacked\Cherry Studio.exe`。退出旧 `package-build-cleanup-20261218` 实例后启动新包，主窗口 PID 10388、标题 `Cherry Studio` 正常。ASAR 抽查：bundle 内为 `annotation.kind !== "underline" && pointInRange(event, ranges)`（注释被构建剥掉，不能按注释文本搜索）。
 - 踩坑：`tools.pwsh` 里用 `Start-Process` 启动新包并轮询 `MainWindowHandle` 的脚本超过 run_code 120s 上限被判超时，但脚本实际已执行完；超时后先查进程状态再决定是否重跑，不要直接重复启动（会撞单实例锁）。
 - 提交：源码、测试与本文档一起提交到 `main`（提交信息写明点击普通划线不再响应）。
+
+### 2026-12-25（下午）：右侧批注列表支持删除选中批注
+
+- 需求：普通划线点击不再响应后，划线失去删除入口。要求：在右侧批注列表点击某条之后，才在该条出现删除按钮。
+- 改动：[话题右侧面板](../src/renderer/pages/home/components/TopicRightPane.tsx) 的 `TopicAnnotationRightPanel` 新增 `useMutation('DELETE', '/annotations/:id', { refresh: ... })`；`AnnotationEntry` 改为「选择按钮 + 选中时才渲染的 Trash2 删除按钮」的 flex 布局，删除按钮 `aria-label` 复用 `webview.annotation.delete`，删除中 `disabled`；删除成功后若删的是当前选中项则 `select(null)`，失败 `toast.error(t('common.delete_failed'))`。CSS `.chat-annotation-entry > button` 改为 `.chat-annotation-entry-select`，因为主按钮已不是 `li` 的直接子元素。
+- 测试：[话题右侧面板测试](../src/renderer/pages/home/components/__tests__/TopicRightPane.test.tsx) 的 `renderAnnotationsWithPane` 改为单个 `mockUseMutation.mockImplementation` 同时分发 POST/DELETE；新增用例断言未选中时无删除按钮、点击列表项后出现删除按钮且 `aria-current=true`、点击删除调用 `{ params: { id } }`、删除后按钮消失且 `aria-current` 清除。TopicRightPane 24 passed；MessageAnnotations + TextSelectionToolbar 16 passed；`pnpm typecheck:web` exit 0；oxfmt 通过。
+- 踩坑：`MockUseDataApiUtils.mockMutationWithTrigger` 连续调用两次会整体替换 `mockUseMutation` 的实现，只有最后一次生效（前一个 trigger 不会再被调用）。需要同时 mock 多个方法时用单个 `mockUseMutation.mockImplementation((method, path) => ...)` 分发。
+- 踩坑：`tools.pwsh` 跑 `pnpm test:renderer` 时超过 run_code 默认 120s 上限会被判超时并杀掉子进程；给 run_code 传 `timeoutMs`（如 480000）再重跑。
+- 交付：打包到 `.context/cherry-electron-dev/package-build-annotation-delete-20261225`，注册脚本映射共享数据区，桌面 `Cherry Studio Dev.lnk` 指向新 `win-unpacked\Cherry Studio.exe`，退出旧实例后重启开发版。

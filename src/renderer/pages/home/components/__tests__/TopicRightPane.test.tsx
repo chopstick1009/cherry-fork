@@ -538,10 +538,19 @@ function existingAnnotation(): Annotation {
 
 function renderAnnotationsWithPane(
   annotations: Annotation[],
-  createTrigger = vi.fn().mockResolvedValue({ topicId: annotationTopicId })
+  createTrigger = vi.fn().mockResolvedValue({ topicId: annotationTopicId }),
+  deleteTrigger = vi.fn().mockResolvedValue(undefined)
 ) {
   MockUseDataApiUtils.mockQueryData('/topics/:topicId/annotations', annotations)
-  MockUseDataApiUtils.mockMutationWithTrigger('POST', '/topics/:topicId/annotations', createTrigger)
+  mockUseMutation.mockImplementation((method: string, path: string) => {
+    if (method === 'POST' && path === '/topics/:topicId/annotations') {
+      return { trigger: createTrigger, isLoading: false, error: undefined }
+    }
+    if (method === 'DELETE' && path === '/annotations/:id') {
+      return { trigger: deleteTrigger, isLoading: false, error: undefined }
+    }
+    return { trigger: vi.fn().mockResolvedValue({ success: true }), isLoading: false, error: undefined }
+  })
   render(
     <TopicRightPane.Scope topicId={annotationTopicId}>
       <TopicRightPane.Shortcuts />
@@ -657,5 +666,33 @@ describe('annotation pane opening', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'false')
+  })
+
+  it('offers a delete button only for the annotation selected in the pane list and deletes it', async () => {
+    const deleteTrigger = vi.fn().mockResolvedValue(undefined)
+    renderAnnotationsWithPane([existingAnnotation()], undefined, deleteTrigger)
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: 'webview.annotation.title' }))
+    expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'true')
+    expect(screen.getByRole('button', { name: /Review/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'webview.annotation.delete' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Review/ }))
+    expect(screen.getByRole('button', { name: /Review/ })).toHaveAttribute('aria-current', 'true')
+    const remove = await screen.findByRole('button', { name: 'webview.annotation.delete' })
+
+    await user.click(remove)
+
+    await waitFor(() => expect(deleteTrigger).toHaveBeenCalledWith({ params: { id: existingAnnotation().id } }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'webview.annotation.delete' })).not.toBeInTheDocument()
+    )
+    expect(screen.getByRole('button', { name: /Review/ })).not.toHaveAttribute('aria-current')
+    expect(mockUseMutation).toHaveBeenCalledWith(
+      'DELETE',
+      '/annotations/:id',
+      expect.objectContaining({ refresh: expect.any(Function) })
+    )
   })
 })
