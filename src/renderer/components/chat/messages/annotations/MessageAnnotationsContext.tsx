@@ -243,7 +243,11 @@ export function MessageAnnotationsProvider({ children, topicId }: MessageAnnotat
     (event: React.MouseEvent<HTMLDivElement>) => {
       const selection = window.getSelection()
       if (selection && !selection.isCollapsed) return
-      const hit = resolvedAnnotationsRef.current.find(({ ranges }) => pointInRange(event, ranges))
+      // Plain underlines are read-only highlights: clicking one must do nothing,
+      // so they never open the editor or the annotations pane.
+      const hit = resolvedAnnotationsRef.current.find(
+        ({ annotation, ranges }) => annotation.kind !== 'underline' && pointInRange(event, ranges)
+      )
       if (!hit) return
       event.preventDefault()
       setEditor({

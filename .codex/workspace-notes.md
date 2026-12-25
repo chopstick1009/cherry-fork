@@ -4,7 +4,7 @@
 
 ## 功能速查：聊天消息的划线、想法与追问
 
-三者共用消息选区工具栏。选中原文后，点「划线」会立即保存，再点已划线的文字可以复制原文或删除划线。点「想法」或「追问」会先打开编辑框，填写内容后保存。
+三者共用消息选区工具栏。选中原文后，点「划线」会立即保存。点「想法」或「追问」会先打开编辑框，填写内容后保存。**2026-12-25 起点击白色虚线的普通划线没有任何反应（不弹编辑框、不打开右侧批注栏）；点击已有想法或追问仍会弹编辑框并打开右侧批注栏定位该条。**
 
 | 要找的行为 | 源码入口 |
 | --- | --- |
@@ -12,7 +12,7 @@
 | 划线位置不对、重新打开后找不到原文、点线没反应 | [原文锚点](../src/renderer/components/chat/messages/annotations/annotationAnchor.ts)负责把选区记成消息位置，并在重绘后还原范围。[消息批注控制器](../src/renderer/components/chat/messages/annotations/MessageAnnotationsContext.tsx)用这些范围绘制高亮、判断点击命中了哪条批注。线型与颜色见[聊天样式](../src/renderer/assets/styles/index.css)中的 `::highlight(chat-annotation-underline)`。 |
 | 划线弹窗的复制和删除，想法或追问的输入框、拖动和分割条 | 三种弹窗共用[消息批注编辑器](../src/renderer/components/chat/messages/annotations/MessageAnnotationEditor.tsx)。弹窗尺寸与交互从这里查，原文区和输入区的布局见[聊天样式](../src/renderer/assets/styles/index.css)中的 `.chat-annotation-editor-body`。 |
 | 右侧笔记列表、定位原消息、导入追问 | 从[话题右侧面板](../src/renderer/pages/home/components/TopicRightPane.tsx)查列表和操作入口。[追问导入](../src/renderer/components/chat/messages/annotations/annotationFollowups.ts)构造包含完整原文和问题的 `promptText`。草稿及已发消息的短预览在[引用组件](../src/renderer/components/composer/tokenView/ComposerToken.tsx)的 `QuoteComposerToken` 中处理。 |
-| 创建划线/想法/追问后右侧批注栏是否自动弹出（2026-12-18 起不再弹出） | [消息批注控制器](../src/renderer/components/chat/messages/annotations/MessageAnnotationsContext.tsx) 的 `createFromSelection` 不再 emit `OPEN_MESSAGE_ANNOTATIONS`；`handleClick` 点击已有划线仍 emit（带 `annotationId`），由[话题右侧面板](../src/renderer/pages/home/components/TopicRightPane.tsx) 的 `TopicAnnotationPaneOpener` 打开侧栏并定位该条。 |
+| 创建划线/想法/追问后右侧批注栏是否自动弹出（2026-12-18 起不再弹出） | [消息批注控制器](../src/renderer/components/chat/messages/annotations/MessageAnnotationsContext.tsx) 的 `createFromSelection` 不再 emit `OPEN_MESSAGE_ANNOTATIONS`；`handleClick` 的命中测试排除 `kind === 'underline'`（2026-12-25 起点击普通划线完全无反应），点击已有想法/追问仍 emit（带 `annotationId`），由[话题右侧面板](../src/renderer/pages/home/components/TopicRightPane.tsx) 的 `TopicAnnotationPaneOpener` 打开侧栏并定位该条。 |
 | 划线、想法或追问保存后丢失 | 从[批注 DataApi 处理器](../src/main/data/api/handlers/annotations.ts)跟到[批注数据服务](../src/main/data/services/AnnotationService.ts)，再查 [SQLite 表定义](../src/main/data/db/schemas/annotation.ts)。 |
 
 ## 功能速查：用户头像形状、头像清晰度和空会话问候图标
@@ -188,3 +188,13 @@
 - 测试：`TopicRightPane.test.tsx` 新增 4 个用例（划线、想法、追问、点击已有划线），通过 mock `useQuery`/`useMutation` 与 CSS Custom Highlight API polyfill 驱动真实创建链路，断言创建后 `[data-testid="right-pane"]` 的 `data-open` 为 `false`，而点击已有批注后为 `true` 且 `aria-current` 定位正确。
 - 集成验证（两项改动合并后）：AppShellTabBar、MessageAnnotations、TextSelectionToolbar、annotationAnchor、annotationDataChanges、annotationFollowups、TopicRightPane、Topics 共 8 个文件 206 passed，仅 1 个基线既有的 mini-app 图标用例失败；`pnpm typecheck:web` exit 0。
 - 本任务由子智能体 `annotation-pane-fix` 并行完成（共享任务 task-1），Lead 复核 diff 后集成；改动文件：`MessageAnnotationsContext.tsx`、`TopicRightPane.test.tsx`。
+
+### 2026-12-25：点击普通划线不再有任何反应
+
+- 需求：点击文本里白色虚线的普通划线（`kind: 'underline'`）要完全无反应，不再弹出划线编辑框，也不再打开右侧笔记栏并定位该条；想法、追问的点击行为保留。
+- 改动：`MessageAnnotationsContext.handleClick` 的命中测试改为 `annotation.kind !== 'underline' && pointInRange(...)`，未命中直接 return，不 `preventDefault`、不 `setEditor`、不 emit `OPEN_MESSAGE_ANNOTATIONS`。高亮绘制（`::highlight(chat-annotation-underline)`）、从选区创建划线、右侧列表点击定位均未改。
+- 测试：`TopicRightPane.test.tsx` 新增 `ignores clicks on an existing underline`，断言点击已有 underline 后无 dialog 且 `[data-testid="right-pane"]` 的 `data-open` 为 `false`；既有 followup 点击打开侧栏的用例保持通过。`pnpm test:renderer` 两个批注测试文件 28 passed。
+- 环境：PATH 需前置 Node 24.12 与 `.context/bin-shim`，`pnpm.cmd` 输出用 cmd 重定向到 `.context/*.log` 读取。
+- 交付：`pnpm build:win:dev` 打包到 `.context/cherry-electron-dev/package-build-underline-click-20261225`（portable 245MB，win-unpacked 约 1.0GB）；注册脚本已把该目录 portable 与 win-unpacked 都映射到共享数据区 `D:\cherry-fork\.context\cherry-electron-dev\package\data`；桌面 `Cherry Studio Dev.lnk` 已改为指向新 `win-unpacked\Cherry Studio.exe`。退出旧 `package-build-cleanup-20261218` 实例后启动新包，主窗口 PID 10388、标题 `Cherry Studio` 正常。ASAR 抽查：bundle 内为 `annotation.kind !== "underline" && pointInRange(event, ranges)`（注释被构建剥掉，不能按注释文本搜索）。
+- 踩坑：`tools.pwsh` 里用 `Start-Process` 启动新包并轮询 `MainWindowHandle` 的脚本超过 run_code 120s 上限被判超时，但脚本实际已执行完；超时后先查进程状态再决定是否重跑，不要直接重复启动（会撞单实例锁）。
+- 提交：源码、测试与本文档一起提交到 `main`（提交信息写明点击普通划线不再响应）。

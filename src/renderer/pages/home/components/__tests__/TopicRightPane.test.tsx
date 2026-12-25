@@ -648,4 +648,14 @@ describe('annotation pane opening', () => {
     expect(screen.getByRole('button', { name: /Review/ })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('textbox')).toHaveValue('Why?')
   })
+
+  it('ignores clicks on an existing underline', async () => {
+    renderAnnotationsWithPane([{ ...existingAnnotation(), kind: 'underline', content: null }])
+
+    await waitFor(() => expect(highlightRegistry.has('chat-annotation-underline')).toBe(true))
+    fireEvent.click(screen.getByText('Review this answer.'), { clientX: 120, clientY: 110 })
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'false')
+  })
 })
